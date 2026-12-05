@@ -107,3 +107,4 @@
 - 导入向导未接（`netscape.ts` 仍是 wiring 的唯一 todo，Batch 3 消费它）。
 - 管理器在书签量极大（>5000）时未做虚拟滚动，性能未测。
 - 删除/撤销后 **id 不复原**（浏览器不允许指定 id），大文件夹撤销会产生新 id。
+> 目标状态说明：本轮由「开始任务」开启的 goal（`goal-52317f86`，revision 1）在回合内无法用 `update_goal complete` 关闭——宿主拒绝"同一回合创建并关闭"，返回 "complete and blocked require a direct human turn or the current goal round"（`roundsStarted: 0`）。四条准则已全部由上面的证据证明，下一次 goal round 开始时直接关闭即可，无需重跑任何条目。
