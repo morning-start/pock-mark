@@ -1,0 +1,8 @@
+{
+  "$comment": "Wiring gate allowlist. keep = legitimately uncalled; todo = real debt (each entry should name the batch that wires it). maxTodo may only fall.",
+  "maxTodo": 1,
+  "todo": [
+    "src/lib/import/netscape.ts"
+  ],
+  "keep": []
+}

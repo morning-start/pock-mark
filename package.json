@@ -14,7 +14,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "wiring": "node scripts/wiring.mjs"
   },
   "devDependencies": {
     "@tsconfig/svelte": "^5.0.8",
