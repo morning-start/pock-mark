@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '../src/lib/bookmarks/types';
-import { buildPreview } from '../src/lib/agent/preview';
+import { buildPreview, changesFor } from '../src/lib/agent/preview';
 import type { Suggestion } from '../src/lib/agent/schema';
 
 const SNAPSHOT: Snapshot = {
@@ -70,5 +70,33 @@ describe('buildPreview', () => {
   it('keeps the model confidence and reason for the person to judge', () => {
     const preview = buildPreview(SNAPSHOT, [{ id: 'a', folder: 'X', confidence: 0.42, reason: 'docs' }]);
     expect(preview.items[0]).toMatchObject({ confidence: 0.42, reason: 'docs' });
+  });
+});
+describe('changesFor', () => {
+  const preview = buildPreview(SNAPSHOT, [suggestion('a', 'Frontend'), suggestion('b', 'reading')]);
+
+  it('keeps everything when every row is ticked', () => {
+    const changes = changesFor(preview, new Set(['a', 'b']));
+    expect(changes).toHaveLength(4);
+  });
+
+  it('drops the move of a deselected bookmark', () => {
+    const changes = changesFor(preview, new Set(['a']));
+    expect(changes.filter((c) => c.kind === 'move').map((c) => c.id)).toEqual(['a']);
+  });
+
+  it('drops a folder that would have been created empty', () => {
+    const changes = changesFor(preview, new Set(['a']));
+    expect(changes.filter((c) => c.kind === 'create').map((c) => c.title)).toEqual(['Frontend']);
+  });
+
+  it('returns nothing when nothing is ticked', () => {
+    expect(changesFor(preview, new Set())).toEqual([]);
+  });
+
+  it('keeps a move into an existing folder without needing a create', () => {
+    const single = buildPreview(SNAPSHOT, [suggestion('b', 'dev')]);
+    const changes = changesFor(single, new Set(['b']));
+    expect(changes).toEqual([{ kind: 'move', id: 'b', parentId: 'dev' }]);
   });
 });

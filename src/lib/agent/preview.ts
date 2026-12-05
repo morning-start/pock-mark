@@ -110,3 +110,18 @@ function indexFolders(nodes: SnapshotNode[], out = new Map<string, string>()): M
   }
   return out;
 }
+/**
+ * Narrows a preview to the rows the person kept ticked. A folder that was going
+ * to be created just for a deselected bookmark would otherwise be created empty,
+ * so creates survive only when some kept move still points at them.
+ */
+export function changesFor(preview: Preview, selectedIds: ReadonlySet<string>): Change[] {
+  const moves = preview.changes.filter(
+    (change) => change.kind === 'move' && selectedIds.has(change.id),
+  );
+  const usedParents = new Set(moves.map((change) => (change.kind === 'move' ? change.parentId : '')));
+  const creates = preview.changes.filter(
+    (change) => change.kind === 'create' && usedParents.has(change.tempId),
+  );
+  return [...creates, ...moves];
+}

@@ -84,6 +84,25 @@ export const zhCN = {
   'settings.error.notConfigured': '尚未配置 WebDAV 地址',
   'settings.error.invalidConfig': '配置无效',
 
+  'manager.suggest': '整理建议',
+  'manager.suggest.busy': '正在请求建议…',
+
+  'agent.panel.title': '整理建议',
+  'agent.panel.subtitle': '已发送 {sent} 条，共 {total} 条待整理',
+  'agent.panel.rejected': '{count} 条建议被丢弃',
+  'agent.panel.empty': '模型没有给出可用的建议。',
+  'agent.panel.apply': '应用选中的 {count} 条',
+  'agent.panel.done': '已整理 {count} 条书签。',
+  'agent.error.notConfigured': '还没有配置 AI 服务，请先在设置页填写接口地址与密钥',
+  'agent.error.permission': '未授权访问 {origin}，无法请求建议',
+
+  'settings.agent.title': 'AI 整理',
+  'settings.agent.baseUrl': '接口地址',
+  'settings.agent.apiKey': '密钥',
+  'settings.agent.model': '模型',
+  'settings.agent.note': '密钥只保存在本机，随请求发送到上面的地址，不进日志。',
+  'settings.agent.saved': 'AI 配置已保存',
+
   'popup.bookmarks': '书签',
   'popup.folders': '文件夹',
   'popup.error': '无法读取书签：{message}',
@@ -171,6 +190,25 @@ export const en: Dictionary = {
   'settings.error.background': 'The background worker did not answer',
   'settings.error.notConfigured': 'No WebDAV URL configured yet',
   'settings.error.invalidConfig': 'The configuration is not valid',
+
+  'manager.suggest': 'Suggest tidy-up',
+  'manager.suggest.busy': 'Asking the model…',
+
+  'agent.panel.title': 'Tidy-up suggestions',
+  'agent.panel.subtitle': 'Sent {sent} of {total} bookmarks',
+  'agent.panel.rejected': '{count} suggestion(s) discarded',
+  'agent.panel.empty': 'The model returned nothing usable.',
+  'agent.panel.apply': 'Apply {count} selected',
+  'agent.panel.done': 'Tidied up {count} bookmarks.',
+  'agent.error.notConfigured': 'No AI service configured yet. Add an endpoint and key in settings.',
+  'agent.error.permission': 'Access to {origin} was not granted, so suggestions cannot be requested',
+
+  'settings.agent.title': 'AI tidy-up',
+  'settings.agent.baseUrl': 'Endpoint URL',
+  'settings.agent.apiKey': 'API key',
+  'settings.agent.model': 'Model',
+  'settings.agent.note': 'The key stays on this machine and is sent only to the endpoint above; it is never logged.',
+  'settings.agent.saved': 'AI settings saved',
 
   'popup.bookmarks': 'Bookmarks',
   'popup.folders': 'Folders',

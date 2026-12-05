@@ -9,6 +9,7 @@
   import { i18n } from '../../stores/locale.svelte';
 
   const CONFIG_KEY = 'syncConfig';
+  const AGENT_KEY = 'agentConfig';
 
   let url = $state('');
   let username = $state('');
@@ -19,6 +20,11 @@
   let busy = $state<'test' | 'sync' | 'save' | 'resolve' | null>(null);
   let outcome = $state<SyncOutcome | null>(null);
 
+  let agentBaseUrl = $state('');
+  let agentApiKey = $state('');
+  let agentModel = $state('');
+  let agentStatus = $state<string | null>(null);
+
   onMount(async () => {
     await i18n.init();
     document.title = `${i18n.t('settings.title')} · Pockmark`;
@@ -28,7 +34,21 @@
     username = settings.username;
     password = settings.password;
     intervalMinutes = settings.intervalMinutes;
+
+    const agent = (await browser.storage.local.get(AGENT_KEY)) as {
+      [AGENT_KEY]?: { baseUrl?: string; apiKey?: string; model?: string };
+    };
+    agentBaseUrl = agent[AGENT_KEY]?.baseUrl ?? '';
+    agentApiKey = agent[AGENT_KEY]?.apiKey ?? '';
+    agentModel = agent[AGENT_KEY]?.model ?? '';
   });
+
+  async function saveAgent(): Promise<void> {
+    await browser.storage.local.set({
+      [AGENT_KEY]: { baseUrl: agentBaseUrl.trim(), apiKey: agentApiKey.trim(), model: agentModel.trim() },
+    });
+    agentStatus = i18n.t('settings.agent.saved');
+  }
 
   async function send<T>(request: unknown): Promise<T> {
     const reply = (await browser.runtime.sendMessage(request)) as BookmarkReply<T> | undefined;
@@ -183,6 +203,31 @@
       </div>
     </section>
   {/if}
+
+  <section class="agent">
+    <h2>{i18n.t('settings.agent.title')}</h2>
+    <div class="grid">
+      <label>
+        {i18n.t('settings.agent.baseUrl')}
+        <input type="url" bind:value={agentBaseUrl} placeholder="https://api.deepseek.com/v1" />
+      </label>
+      <label>
+        {i18n.t('settings.agent.apiKey')}
+        <input type="password" bind:value={agentApiKey} autocomplete="off" />
+      </label>
+      <label>
+        {i18n.t('settings.agent.model')}
+        <input type="text" bind:value={agentModel} placeholder="deepseek-chat" />
+      </label>
+    </div>
+    <div class="actions">
+      <button type="button" onclick={saveAgent}>{i18n.t('common.save')}</button>
+      {#if agentStatus}
+        <span class="ok">{agentStatus}</span>
+      {/if}
+    </div>
+    <p class="note">{i18n.t('settings.agent.note')}</p>
+  </section>
 
   <p class="note">{i18n.t('settings.note')}</p>
 </main>
