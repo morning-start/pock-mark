@@ -152,4 +152,32 @@ function outcome(
   return { action, localChanges, remoteChanges, applied, conflict, nextState };
 }
 
+/**
+ * Applies a conflict decision. `local` keeps what this browser has and
+ * overwrites the file; `remote` brings the server's version in through
+ * `applyChanges` (so it is undoable and rollback-safe like every other write).
+ */
+export async function resolveConflict(
+  api: BookmarkApi,
+  store: RemoteSnapshotStore,
+  choice: 'local' | 'remote',
+  options: { now?: () => number } = {},
+): Promise<SyncOutcome> {
+  const now = options.now ?? Date.now;
+  const local = toSnapshot(await api.getTree());
+  const remote = await store.read();
+
+  if (choice === 'local' || !remote) {
+    await store.write(local);
+    return outcome('push', [], [], 0, null, { base: local, lastSyncAt: now() });
+  }
+
+  const toApply = diffSnapshots(local, remote).changes;
+  const entry = await applyChanges(api, toApply, { label: '同步：按裁决拉取远端' });
+  return outcome('pull', [], [], entry.changes.length, null, {
+    base: remote,
+    lastSyncAt: now(),
+  });
+}
+
 export { toSyncError };

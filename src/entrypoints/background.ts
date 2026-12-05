@@ -5,9 +5,17 @@ import { createBrowserBookmarkApi } from '../lib/bookmarks/browser-api';
 import { diffSnapshots } from '../lib/bookmarks/diff';
 import { toSnapshot } from '../lib/bookmarks/snapshot';
 import type { BookmarkReply, BookmarkRequest } from '../lib/bookmarks/messages';
-import { createRemoteStore, syncOnce, toSyncError, type SyncState } from '../lib/sync/sync';
+import {
+  createRemoteStore,
+  resolveConflict,
+  syncOnce,
+  toSyncError,
+  type RemoteSnapshotStore,
+  type SyncState,
+} from '../lib/sync/sync';
 import { WebDavClient } from '../lib/sync/webdav';
-import type { SyncConfig, SyncRequest } from '../lib/sync/messages';
+import { ALARM_NAME, DEFAULT_SETTINGS, validateSettings, type SyncSettings } from '../lib/sync/settings';
+import type { SyncRequest } from '../lib/sync/messages';
 
 const CONFIG_KEY = 'syncConfig';
 const STATE_KEY = 'syncState';
@@ -18,6 +26,16 @@ export default defineBackground(() => {
 
   const api = createBrowserBookmarkApi();
   const undoStack = new UndoStack(50);
+
+  void applyAlarm();
+
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name !== ALARM_NAME) return;
+    void runSync().catch((cause) => {
+      const error = toSyncError(cause);
+      logger.error('scheduled sync failed', { code: error.code });
+    });
+  });
 
   browser.runtime.onMessage.addListener(async (message: unknown): Promise<BookmarkReply<unknown> | undefined> => {
     if (!isRequest(message)) return undefined;
@@ -56,12 +74,25 @@ export default defineBackground(() => {
           return { ok: true, data: { reachable: true } };
         }
         case 'sync:run': {
-          const client = await configuredClient();
-          await client.ensureDir();
-          const state = await loadState();
-          const outcome = await syncOnce(api, createRemoteStore(client), state);
+          const { outcome, state } = await runSync();
+          return { ok: true, data: { outcome, state } };
+        }
+        case 'sync:configure': {
+          const result = validateSettings(message.settings);
+          if (!result.ok || !result.settings) {
+            throw result.error ?? new Error('配置无效');
+          }
+          await saveSettings(result.settings);
+          await applyAlarm();
+          return {
+            ok: true,
+            data: { url: result.settings.url, intervalMinutes: result.settings.intervalMinutes },
+          };
+        }
+        case 'sync:resolve': {
+          const store = await configuredStore();
+          const outcome = await resolveConflict(api, store, message.choice);
           await browser.storage.local.set({ [STATE_KEY]: outcome.nextState });
-          if (outcome.action === 'pull') undoStack.clear();
           return { ok: true, data: { outcome, state: outcome.nextState } };
         }
       }
@@ -72,11 +103,42 @@ export default defineBackground(() => {
     }
   });
 
+  async function runSync(): Promise<{ outcome: Awaited<ReturnType<typeof syncOnce>>; state: SyncState }> {
+    const client = await configuredClient();
+    await client.ensureDir();
+    const state = await loadState();
+    const outcome = await syncOnce(api, createRemoteStore(client), state);
+    await browser.storage.local.set({ [STATE_KEY]: outcome.nextState });
+    if (outcome.action === 'pull') undoStack.clear();
+    return { outcome, state: outcome.nextState };
+  }
+
+  /** The alarm is recreated from scratch: a stale one would keep firing after sync is switched off. */
+  async function applyAlarm(): Promise<void> {
+    await browser.alarms.clear(ALARM_NAME);
+    const settings = await loadSettings();
+    if (settings.intervalMinutes > 0) {
+      await browser.alarms.create(ALARM_NAME, { periodInMinutes: settings.intervalMinutes });
+    }
+  }
+
+  async function loadSettings(): Promise<SyncSettings> {
+    const stored = (await browser.storage.local.get(CONFIG_KEY)) as { [CONFIG_KEY]?: Partial<SyncSettings> };
+    return { ...DEFAULT_SETTINGS, ...(stored[CONFIG_KEY] ?? {}) };
+  }
+
+  async function saveSettings(settings: SyncSettings): Promise<void> {
+    await browser.storage.local.set({ [CONFIG_KEY]: settings });
+  }
+
   async function configuredClient(): Promise<WebDavClient> {
-    const stored = (await browser.storage.local.get(CONFIG_KEY)) as { [CONFIG_KEY]?: SyncConfig };
-    const config = stored[CONFIG_KEY];
-    if (!config?.url) throw new Error('尚未配置 WebDAV 地址（设置页在 Batch 4b）');
-    return new WebDavClient(config);
+    const settings = await loadSettings();
+    if (!settings.url) throw new Error('尚未配置 WebDAV 地址');
+    return new WebDavClient(settings);
+  }
+
+  async function configuredStore(): Promise<RemoteSnapshotStore> {
+    return createRemoteStore(await configuredClient());
   }
 
   async function loadState(): Promise<SyncState> {

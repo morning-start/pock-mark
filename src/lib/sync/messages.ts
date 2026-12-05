@@ -1,15 +1,12 @@
 import type { SyncOutcome, SyncState } from './sync';
+import type { SyncSettings } from './settings';
 
-/** Messages the manager/popup use to drive sync; the worker owns the state. */
+/** Messages the settings page uses; the worker owns config, alarms and state. */
 export type SyncRequest =
   | { type: 'sync:test' }
-  | { type: 'sync:run' };
-
-export interface SyncConfig {
-  url: string;
-  username?: string;
-  password?: string;
-}
+  | { type: 'sync:run' }
+  | { type: 'sync:configure'; settings: SyncSettings }
+  | { type: 'sync:resolve'; choice: 'local' | 'remote' };
 
 export interface SyncTestReply {
   reachable: boolean;
@@ -18,6 +15,11 @@ export interface SyncTestReply {
 export interface SyncRunReply {
   outcome: SyncOutcome;
   state: SyncState;
+}
+
+export interface SyncConfigureReply {
+  url: string;
+  intervalMinutes: number;
 }
 
 export type SyncRequestType = SyncRequest['type'];
