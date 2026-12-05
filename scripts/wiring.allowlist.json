@@ -1,8 +1,6 @@
 {
-  "$comment": "Wiring gate allowlist. keep = legitimately uncalled; todo = real debt (each entry should name the batch that wires it). maxTodo may only fall.",
-  "maxTodo": 1,
-  "todo": [
-    "src/lib/import/netscape.ts"
-  ],
+  "$comment": "Wiring gate allowlist. keep = legitimately uncalled; todo = real debt (each entry should name the batch that wires it). maxTodo may only fall. History: 1 (netscape parser, Batch 0-2) → 0 after Batch 3 wired it into the import wizard.",
+  "maxTodo": 0,
+  "todo": [],
   "keep": []
 }
