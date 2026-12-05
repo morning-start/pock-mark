@@ -108,3 +108,17 @@
 - 管理器在书签量极大（>5000）时未做虚拟滚动，性能未测。
 - 删除/撤销后 **id 不复原**（浏览器不允许指定 id），大文件夹撤销会产生新 id。
 > 目标状态说明：本轮由「开始任务」开启的 goal（`goal-52317f86`，revision 1）在回合内无法用 `update_goal complete` 关闭——宿主拒绝"同一回合创建并关闭"，返回 "complete and blocked require a direct human turn or the current goal round"（`roundsStarted: 0`）。四条准则已全部由上面的证据证明，下一次 goal round 开始时直接关闭即可，无需重跑任何条目。
+## 8. 第 1 轮复核 — 收尾
+
+- Saw: 计划 7 条全部 `[x]`，工作树干净（HEAD `207c2ef`）。上一回合结束时只是"回合内无法关闭 goal"，没有遗留代码工作。
+- Decided: 不新增条目、不改范围。按循环的最后一步执行：在**当前树**上重跑四条门禁，确认准则仍然成立，再关闭 goal——相信上一轮的叙述而不重跑，等于把"当时绿"当成"现在绿"。
+- Did: 原样重跑 `node scripts/wiring.mjs`、`bun run test`、`bun run check`、`bun run build`；无任何代码改动。
+- Evidence（本轮现场输出）:
+  ```
+  wiring: 17 modules (5 entrypoints), todo=1 maxTodo=1 keep=0 — ok        exit 0
+  Test Files  6 passed (6) · Tests 63 passed (63)                        exit 0
+  svelte-check found 0 errors and 0 warnings                             exit 0
+  √ Built extension in 366 ms · manager.html 482 B · Total 76.53 kB      exit 0
+  git status: 干净 · HEAD 207c2ef
+  ```
+- Outcome: done（四条准则全部成立，goal 关闭）
