@@ -105,7 +105,7 @@ Pockmark **使用 Pinmark 的产品设计与功能规范**，但**代码是重�
 | 版本基线 | v1.3.x | 从 v0.1.0 起 |
 | 定位 | 单机整理器 | 同步 + AI + 迁移 |
 
-Pinmark 是 MIT 协议，见 [LICENSE-PINMARK](LICENSE-PINMARK)（引用其原始许可声明）。Pockmark 在它的功能思路之上做扩展，感谢原作者 [@makerjackie](https://github.com/makerjackie)。
+Pinmark 是 MIT 协议，原始许可声明完整收录在 [LICENSE-PINMARK.md](LICENSE-PINMARK.md)。Pockmark 在它的功能思路之上做扩展，感谢原作者 [@makerjackie](https://github.com/makerjackie)。
 
 > 依赖清单刻意极简：运行时依赖为 **0**（除 Svelte 本身）。没有 UI 组件库、没有状态库、没有 HTTP 库——WebDAV 用原生 `fetch`，同步用 Web Crypto 算摘要，UI 用自写 CSS 变量主题。
 
@@ -125,6 +125,7 @@ bun install          # 安装依赖（postinstall 会自动执行 wxt prepare �
 bun run dev          # 开发模式，启动带 HMR 的 Chrome
 bun run dev:firefox  # 开发模式，Firefox
 bun run check        # svelte-check 类型检查
+bun run test         # Vitest 单元测试
 bun run build        # 生产构建 → .output/chrome-mv3
 bun run zip          # 打包成可上传商店的 zip
 ```
@@ -177,6 +178,8 @@ src/
 
 ## 路线图
 
+- [x] 工程骨架：WXT + Svelte 5 (Runes)、MV3 manifest、Popup、日志脱敏、Vitest
+- [x] 导入侧地基：Netscape 书签 HTML 解析器（[src/lib/import/netscape.ts](src/lib/import/netscape.ts)）+ 11 条单测
 - [ ] v0.1 基础整理：导航 / 列表双视图、搜索、拖拽、批量操作、深色模式
 - [ ] v0.2 选择性导入：Netscape HTML 解析、导入向导、当前浏览器按文件夹 / 时间窗选择
 - [ ] v0.3 WebDAV 同步：连接测试、快照上传下载、定时同步、冲突箱
@@ -209,4 +212,4 @@ bun run dev      # or: bun run build → load .output/chrome-mv3 unpacked
 bun run check
 ```
 
-Licensing: Pinmark is MIT; Pockmark credits its design and follows the same spirit. See [LICENSE-PINMARK](LICENSE-PINMARK).
+Licensing: Pinmark is MIT; its original license is reproduced in [LICENSE-PINMARK.md](LICENSE-PINMARK.md).
