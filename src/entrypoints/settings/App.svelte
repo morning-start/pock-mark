@@ -4,7 +4,9 @@
   import type { SyncRunReply } from '../../lib/sync/messages';
   import { ALLOWED_INTERVALS, DEFAULT_SETTINGS, type SyncSettings } from '../../lib/sync/settings';
   import { SYNC_ERROR_CODES, type SyncErrorCode } from '../../lib/sync/error-codes';
+  import { isMessageKey } from '../../lib/i18n/messages';
   import type { SyncOutcome } from '../../lib/sync/sync';
+  import { i18n } from '../../stores/locale.svelte';
 
   const CONFIG_KEY = 'syncConfig';
 
@@ -18,6 +20,8 @@
   let outcome = $state<SyncOutcome | null>(null);
 
   onMount(async () => {
+    await i18n.init();
+    document.title = `${i18n.t('settings.title')} · Pockmark`;
     const stored = (await browser.storage.local.get(CONFIG_KEY)) as { [CONFIG_KEY]?: Partial<SyncSettings> };
     const settings = { ...DEFAULT_SETTINGS, ...(stored[CONFIG_KEY] ?? {}) };
     url = settings.url;
@@ -28,13 +32,14 @@
 
   async function send<T>(request: unknown): Promise<T> {
     const reply = (await browser.runtime.sendMessage(request)) as BookmarkReply<T> | undefined;
-    if (!reply) throw new Error('后台没有响应');
+    if (!reply) throw new Error(i18n.t('settings.error.background'));
     if (!reply.ok) throw new Error(reply.error);
     return reply.data;
   }
 
   /** Background returns "CODE: detail"; show the catalogue sentence instead of the code. */
   function explain(raw: string): string {
+    if (isMessageKey(raw)) return i18n.t(raw);
     const code = raw.split(':')[0]?.trim() as SyncErrorCode;
     const known = SYNC_ERROR_CODES[code as keyof typeof SYNC_ERROR_CODES];
     return known ? `${known.message}（${raw}）` : raw;
@@ -52,7 +57,7 @@
   async function ensureHostPermission(target: string): Promise<void> {
     const origin = `${new URL(target).origin}/*`;
     const granted = await browser.permissions.request({ origins: [origin] });
-    if (!granted) throw new Error(`未授权访问 ${origin}，同步无法进行`);
+    if (!granted) throw new Error(i18n.t('settings.error.permission', { origin }));
   }
 
   async function run(kind: 'save' | 'test' | 'sync'): Promise<void> {
@@ -66,23 +71,26 @@
           settings: currentSettings(),
         });
         url = saved.url;
-        status = saved.intervalMinutes > 0 ? `已保存，每 ${saved.intervalMinutes} 分钟自动同步` : '已保存，自动同步关闭';
+        status =
+          saved.intervalMinutes > 0
+            ? i18n.t('settings.status.savedWithInterval', { minutes: saved.intervalMinutes })
+            : i18n.t('settings.status.saved');
       } else if (kind === 'test') {
         await ensureHostPermission(url);
         await send({ type: 'sync:test' });
-        status = '连接成功，目录可写。';
+        status = i18n.t('settings.status.testOk');
       } else {
         await ensureHostPermission(url);
         const data = await send<SyncRunReply>({ type: 'sync:run' });
         outcome = data.outcome;
         status =
           data.outcome.action === 'noop'
-            ? '已是最新，无需同步。'
+            ? i18n.t('settings.status.noop')
             : data.outcome.action === 'push'
-              ? '已上传本地书签。'
+              ? i18n.t('settings.status.pushed')
               : data.outcome.action === 'pull'
-                ? `已从远端拉取 ${data.outcome.applied} 项变更。`
-                : '本地与远端都改过，请选择保留哪一边。';
+                ? i18n.t('settings.status.pulled', { count: data.outcome.applied })
+                : i18n.t('settings.status.conflict');
       }
     } catch (cause) {
       error = explain(cause instanceof Error ? cause.message : String(cause));
@@ -97,7 +105,10 @@
     try {
       const data = await send<SyncRunReply>({ type: 'sync:resolve', choice });
       outcome = null;
-      status = choice === 'local' ? '已保留本地版本并覆盖远端。' : `已保留远端版本，拉取 ${data.outcome.applied} 项。`;
+      status =
+        choice === 'local'
+          ? i18n.t('settings.status.keptLocal')
+          : i18n.t('settings.status.keptRemote', { count: data.outcome.applied });
     } catch (cause) {
       error = explain(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -108,41 +119,45 @@
 
 <main>
   <header>
-    <h1>同步设置</h1>
-    <a class="link" href="/manager.html">返回管理器</a>
+    <h1>{i18n.t('settings.title')}</h1>
+    <a class="link" href="/manager.html">{i18n.t('settings.backToManager')}</a>
   </header>
 
   <form onsubmit={(event) => { event.preventDefault(); void run('save'); }}>
     <label>
-      WebDAV 地址
+      {i18n.t('settings.url')}
       <input type="url" bind:value={url} placeholder="https://dav.jianguoyun.com/dav/pockmark/" required />
     </label>
     <div class="row">
       <label>
-        账号
+        {i18n.t('settings.username')}
         <input type="text" bind:value={username} autocomplete="username" />
       </label>
       <label>
-        密码 / 应用密码
+        {i18n.t('settings.password')}
         <input type="password" bind:value={password} autocomplete="current-password" />
       </label>
     </div>
     <label>
-      自动同步
+      {i18n.t('settings.interval')}
       <select bind:value={intervalMinutes}>
         {#each ALLOWED_INTERVALS as minutes (minutes)}
-          <option value={minutes}>{minutes === 0 ? '关闭' : `每 ${minutes} 分钟`}</option>
+          <option value={minutes}>
+            {minutes === 0 ? i18n.t('settings.interval.off') : i18n.t('settings.interval.every', { minutes })}
+          </option>
         {/each}
       </select>
     </label>
 
     <div class="actions">
       <button type="submit" class="primary" disabled={busy !== null}>
-        {busy === 'save' ? '保存中…' : '保存'}
+        {busy === 'save' ? i18n.t('settings.action.saving') : i18n.t('settings.action.save')}
       </button>
-      <button type="button" onclick={() => run('test')} disabled={busy !== null}>连接测试</button>
+      <button type="button" onclick={() => run('test')} disabled={busy !== null}>
+        {i18n.t('settings.action.test')}
+      </button>
       <button type="button" onclick={() => run('sync')} disabled={busy !== null}>
-        {busy === 'sync' ? '同步中…' : '立即同步'}
+        {busy === 'sync' ? i18n.t('settings.action.syncing') : i18n.t('settings.action.sync')}
       </button>
     </div>
   </form>
@@ -156,14 +171,18 @@
 
   {#if outcome?.action === 'conflict'}
     <section class="conflict" role="alert">
-      <h2>本地与远端都改过</h2>
-      <p>本地 {outcome.localChanges.length} 项变更，远端 {outcome.remoteChanges.length} 项变更。请选择保留哪一边，另一边会被覆盖。</p>
+      <h2>{i18n.t('settings.conflict.title')}</h2>
+      <p>{i18n.t('settings.conflict.body', { local: outcome.localChanges.length, remote: outcome.remoteChanges.length })}</p>
       <div class="actions">
-        <button type="button" onclick={() => resolve('local')} disabled={busy !== null}>保留本地</button>
-        <button type="button" onclick={() => resolve('remote')} disabled={busy !== null}>保留远端</button>
+        <button type="button" onclick={() => resolve('local')} disabled={busy !== null}>
+          {i18n.t('settings.conflict.keepLocal')}
+        </button>
+        <button type="button" onclick={() => resolve('remote')} disabled={busy !== null}>
+          {i18n.t('settings.conflict.keepRemote')}
+        </button>
       </div>
     </section>
   {/if}
 
-  <p class="note">密码只保存在本机扩展存储里，不参与同步、不写进日志。</p>
+  <p class="note">{i18n.t('settings.note')}</p>
 </main>

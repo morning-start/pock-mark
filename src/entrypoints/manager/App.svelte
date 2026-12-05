@@ -4,6 +4,7 @@
   import { countBookmarks, filterTree, flattenRows } from '../../lib/bookmarks/query';
   import type { SnapshotNode } from '../../lib/bookmarks/types';
   import { bookmarks } from '../../stores/bookmarks.svelte';
+  import { i18n } from '../../stores/locale.svelte';
 
   let query = $state('');
 
@@ -13,6 +14,7 @@
   const selectionSize = $derived(bookmarks.selected.size);
 
   onMount(() => {
+    void i18n.init();
     void bookmarks.refresh();
   });
 
@@ -39,32 +41,34 @@
 
 <main>
   <header>
-    <h1>Pockmark</h1>
+    <h1>{i18n.t('manager.title')}</h1>
     <input
       class="search"
       type="search"
-      placeholder="搜索标题或网址…"
+      placeholder={i18n.t('manager.search.placeholder')}
+      aria-label={i18n.t('manager.search.label')}
       bind:value={query}
-      aria-label="搜索书签"
     />
-    <span class="total">{total} 个书签</span>
+    <span class="total">{i18n.t('manager.count', { count: total })}</span>
     {#if selectionSize > 0}
       <div class="selection" role="status">
-        <span>已选 {selectionSize} 项</span>
-        <button type="button" onclick={removeSelected}>删除</button>
-        <button type="button" class="ghost" onclick={() => bookmarks.clearSelection()}>取消选择</button>
+        <span>{i18n.t('manager.selection.count', { count: selectionSize })}</span>
+        <button type="button" onclick={removeSelected}>{i18n.t('common.delete')}</button>
+        <button type="button" class="ghost" onclick={() => bookmarks.clearSelection()}>
+          {i18n.t('manager.selection.clear')}
+        </button>
       </div>
     {:else}
       <button type="button" class="ghost" onclick={undo} disabled={!bookmarks.lastAction}>
-        撤销
+        {i18n.t('common.undo')}
       </button>
     {/if}
   </header>
 
   {#if bookmarks.error}
-    <p class="error" role="alert">读取书签失败：{bookmarks.error}</p>
+    <p class="error" role="alert">{i18n.t('manager.error', { message: bookmarks.error })}</p>
   {:else if bookmarks.loading && !bookmarks.snapshot}
-    <p class="loading">正在读取书签…</p>
+    <p class="loading">{i18n.t('manager.loading')}</p>
   {:else}
     <BookmarkList
       rows={rows}
@@ -77,7 +81,7 @@
   {#if bookmarks.lastAction}
     <footer class="toast" role="status">
       <span>{bookmarks.lastAction}</span>
-      <button type="button" onclick={undo}>撤销</button>
+      <button type="button" onclick={undo}>{i18n.t('common.undo')}</button>
     </footer>
   {/if}
 </main>

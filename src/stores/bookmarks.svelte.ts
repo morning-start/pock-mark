@@ -1,4 +1,6 @@
 import { SvelteSet } from 'svelte/reactivity';
+import { i18n } from './locale.svelte';
+import type { MessageKey } from '../lib/i18n/messages';
 import type { ApplyReply, BookmarkReply, BookmarkRequest, SnapshotReply } from '../lib/bookmarks/messages';
 import type { Change, Snapshot } from '../lib/bookmarks/types';
 
@@ -69,22 +71,23 @@ export const bookmarks = {
     selected.clear();
   },
 
-  async apply(changes: Change[], label: string): Promise<void> {
-    const data = await send<ApplyReply>({ type: 'bookmarks:apply', changes, label });
-    lastAction = `${label} · ${data.applied} 项`;
+  /** The label is a message key: the store translates, the worker only logs it. */
+  async apply(changes: Change[], note: { key: MessageKey; params?: Record<string, string | number> }): Promise<void> {
+    const data = await send<ApplyReply>({ type: 'bookmarks:apply', changes, label: note.key });
+    lastAction = i18n.t(note.key, { ...(note.params ?? {}), applied: data.applied });
     await refresh();
   },
 
   async deleteSelected(): Promise<void> {
     if (selected.size === 0) return;
     const changes: Change[] = [...selected].map((id) => ({ kind: 'remove', id }));
-    await this.apply(changes, `删除 ${changes.length} 项`);
+    await this.apply(changes, { key: 'manager.toast.deleted', params: { count: changes.length } });
     selected.clear();
   },
 
   async undo(): Promise<void> {
     await send<ApplyReply>({ type: 'bookmarks:undo' });
-    lastAction = '已撤销上一步';
+    lastAction = i18n.t('manager.toast.undone');
     selected.clear();
     await refresh();
   },

@@ -7,6 +7,7 @@
   import { buildDraft, flattenDraft, selectionStats, toggleSelected, type DraftNode } from '../../lib/import/draft';
   import { deselectConflicts, detectConflicts, summarizeConflicts, type Conflict } from '../../lib/import/conflicts';
   import { planImport } from '../../lib/import/plan';
+  import { i18n } from '../../stores/locale.svelte';
 
   interface FolderOption {
     id: string;
@@ -29,12 +30,14 @@
   const summary = $derived(summarizeConflicts(conflicts));
 
   onMount(async () => {
+    await i18n.init();
+    document.title = `${i18n.t('import.title')} · Pockmark`;
     await loadSnapshot();
   });
 
   async function send<T>(request: unknown): Promise<T> {
     const reply = (await browser.runtime.sendMessage(request)) as BookmarkReply<T> | undefined;
-    if (!reply) throw new Error('后台没有响应');
+    if (!reply) throw new Error(i18n.t('settings.error.background'));
     if (!reply.ok) throw new Error(reply.error);
     return reply.data;
   }
@@ -53,7 +56,7 @@
   function collectFolders(nodes: SnapshotNode[], depth = 0, out: FolderOption[] = []): FolderOption[] {
     for (const node of nodes) {
       if (node.url) continue;
-      out.push({ id: node.id, label: `${'　'.repeat(depth)}${node.title || '未命名文件夹'}` });
+      out.push({ id: node.id, label: `${'　'.repeat(depth)}${node.title || i18n.t('manager.unnamedFolder')}` });
       collectFolders(node.children ?? [], depth + 1, out);
     }
     return out;
@@ -65,7 +68,7 @@
     try {
       const parsed = parseNetscapeBookmarks(html);
       if (parsed.length === 0) {
-        error = '这个文件里没有解析到书签。';
+        error = i18n.t('import.empty');
         return;
       }
       const built = buildDraft(parsed);
@@ -93,12 +96,12 @@
     draft = [];
     conflicts = new Map();
     fileName = '';
-    message = '已取消，未写入任何书签。';
+    message = i18n.t('import.cancelled');
   }
 
   async function runImport(): Promise<void> {
     if (!targetFolderId) {
-      error = '请先选择导入到哪个文件夹。';
+      error = i18n.t('import.noTarget');
       return;
     }
     importing = true;
@@ -106,11 +109,11 @@
     try {
       const plan = planImport(draft, { targetFolderId, preserveStructure: preserve });
       if (plan.changes.length === 0) {
-        message = '没有选中任何书签，未写入。';
+        message = i18n.t('import.nothingSelected');
         return;
       }
-      await send({ type: 'bookmarks:apply', changes: plan.changes, label: `导入 ${plan.bookmarks} 条` });
-      message = `已导入 ${plan.bookmarks} 条书签（${plan.folders} 个文件夹），跳过 ${plan.skipped} 条。`;
+      await send({ type: 'bookmarks:apply', changes: plan.changes, label: 'import' });
+      message = i18n.t('import.done', { bookmarks: plan.bookmarks, folders: plan.folders, skipped: plan.skipped });
       draft = [];
       conflicts = new Map();
       await loadSnapshot();
@@ -124,22 +127,22 @@
 
 <main>
   <header>
-    <h1>导入书签</h1>
-    <a class="link" href="/manager.html">打开管理器</a>
+    <h1>{i18n.t('import.title')}</h1>
+    <a class="link" href="/manager.html">{i18n.t('import.openManager')}</a>
   </header>
 
   <section class="picker">
     <label class="file">
-      <span>选择导出的书签文件（bookmarks.html）</span>
+      <span>{i18n.t('import.file.label')}</span>
       <input type="file" accept=".html,.htm,text/html" onchange={onFile} />
     </label>
     <textarea
       class="paste"
       rows="4"
-      placeholder="或者直接把书签 HTML 粘贴到这里"
+      placeholder={i18n.t('import.paste.placeholder')}
       onchange={(event) => {
         const value = (event.currentTarget as HTMLTextAreaElement).value;
-        if (value.trim()) load(value, '粘贴的内容');
+        if (value.trim()) load(value, i18n.t('import.pasted'));
       }}
     ></textarea>
   </section>
@@ -154,10 +157,15 @@
   {#if draft.length > 0}
     <section class="summary">
       <span>{fileName}</span>
-      <span>共 {stats.total} 条书签 · 已选 {stats.selected}</span>
+      <span>{i18n.t('import.summary', { total: stats.total, selected: stats.selected })}</span>
       {#if summary.total > 0}
         <span class="warn">
-          重复 {summary.total}（同夹 {summary.sameFolder} · 异夹 {summary.otherFolder} · 标题不同 {summary.titleDiffers}），默认跳过
+          {i18n.t('import.conflicts', {
+            total: summary.total,
+            same: summary.sameFolder,
+            other: summary.otherFolder,
+            title: summary.titleDiffers,
+          })}
         </span>
       {/if}
     </section>
@@ -165,10 +173,10 @@
     <section class="options">
       <label>
         <input type="checkbox" bind:checked={preserve} />
-        保留文件中的文件夹结构
+        {i18n.t('import.preserveStructure')}
       </label>
       <label>
-        导入到
+        {i18n.t('import.target')}
         <select bind:value={targetFolderId}>
           {#each folders as folder (folder.id)}
             <option value={folder.id}>{folder.label}</option>
@@ -181,9 +189,9 @@
 
     <footer class="actions">
       <button type="button" class="primary" onclick={runImport} disabled={importing || stats.selected === 0}>
-        {importing ? '导入中…' : `导入选中的 ${stats.selected} 条`}
+        {importing ? i18n.t('import.action.importing') : i18n.t('import.action.import', { count: stats.selected })}
       </button>
-      <button type="button" class="ghost" onclick={cancel}>取消</button>
+      <button type="button" class="ghost" onclick={cancel}>{i18n.t('common.cancel')}</button>
     </footer>
   {/if}
 </main>

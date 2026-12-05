@@ -2,6 +2,7 @@
   import type { DraftRow } from '../lib/import/draft';
   import type { Conflict } from '../lib/import/conflicts';
   import { domainOf } from '../lib/bookmarks/query';
+  import { i18n } from '../stores/locale.svelte';
 
   interface Props {
     rows: DraftRow[];
@@ -11,10 +12,10 @@
 
   let { rows, conflicts, ontoggle }: Props = $props();
 
-  const badgeText: Record<Conflict['kind'], string> = {
-    'exists-same-folder': '已存在·同夹',
-    'exists-other-folder': '已存在·异夹',
-    'title-differs': '标题不同',
+  const badgeKey: Record<Conflict['kind'], 'import.badge.sameFolder' | 'import.badge.otherFolder' | 'import.badge.titleDiffers'> = {
+    'exists-same-folder': 'import.badge.sameFolder',
+    'exists-other-folder': 'import.badge.otherFolder',
+    'title-differs': 'import.badge.titleDiffers',
   };
 </script>
 
@@ -36,69 +37,39 @@
         <span class="domain">{domainOf(node.url)}</span>
       {/if}
       {#if conflict}
-        <span class="badge" title="与现有书签重复：{conflict.existingTitle}（{conflict.existingFolder || '顶层'}）">
-          {badgeText[conflict.kind]}
+        <span
+          class="badge"
+          title={i18n.t('import.badge.tooltip', {
+            title: conflict.existingTitle,
+            folder: conflict.existingFolder || i18n.t('import.folder.top'),
+          })}
+        >
+          {i18n.t(badgeKey[conflict.kind])}
         </span>
       {/if}
     </li>
   {:else}
-    <li class="empty">没有可导入的条目</li>
+    <li class="empty">{i18n.t('import.rows.empty')}</li>
   {/each}
 </ul>
 
 <style>
-  .rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
+  .rows { list-style: none; margin: 0; padding: 0; }
   .row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 36px;
+    display: flex; align-items: center; gap: 8px; min-height: 36px;
     padding-left: calc(var(--depth) * 18px);
     border-bottom: 1px solid var(--border);
   }
-
-  .row.folder {
-    background: var(--surface-2);
-    font-weight: 600;
-  }
-
-  .check {
-    margin-left: 4px;
-    flex: none;
-  }
-
+  .row.folder { background: var(--surface-2); font-weight: 600; }
+  .check { margin-left: 4px; flex: none; }
   .title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding: 6px 0;
+    flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; padding: 6px 0;
   }
-
-  .domain {
-    color: var(--muted);
-    font-size: 12px;
-  }
-
+  .domain { color: var(--muted); font-size: 12px; }
   .badge {
-    flex: none;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--warn-bg);
-    color: var(--warn-fg);
-    font-size: 11px;
-    font-weight: 500;
+    flex: none; padding: 1px 7px; border-radius: 999px;
+    background: var(--warn-bg); color: var(--warn-fg); font-size: 11px; font-weight: 500;
   }
-
-  .empty {
-    padding: 32px 12px;
-    text-align: center;
-    color: var(--muted);
-  }
+  .empty { padding: 32px 12px; text-align: center; color: var(--muted); }
 </style>

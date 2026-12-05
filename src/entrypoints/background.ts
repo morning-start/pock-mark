@@ -80,7 +80,7 @@ export default defineBackground(() => {
         case 'sync:configure': {
           const result = validateSettings(message.settings);
           if (!result.ok || !result.settings) {
-            throw result.error ?? new Error('配置无效');
+            throw result.error ?? new Error('settings.error.invalidConfig');
           }
           await saveSettings(result.settings);
           await applyAlarm();
@@ -133,7 +133,7 @@ export default defineBackground(() => {
 
   async function configuredClient(): Promise<WebDavClient> {
     const settings = await loadSettings();
-    if (!settings.url) throw new Error('尚未配置 WebDAV 地址');
+    if (!settings.url) throw new Error('settings.error.notConfigured');
     return new WebDavClient(settings);
   }
 
