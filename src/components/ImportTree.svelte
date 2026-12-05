@@ -3,6 +3,7 @@
   import type { Conflict } from '../lib/import/conflicts';
   import { domainOf } from '../lib/bookmarks/query';
   import { i18n } from '../stores/locale.svelte';
+  import FaviconIcon from './FaviconIcon.svelte';
 
   interface Props {
     rows: DraftRow[];
@@ -32,6 +33,9 @@
         aria-label={node.title}
         onchange={() => ontoggle(node.id)}
       />
+      {#if node.kind === 'bookmark'}
+        <FaviconIcon title={node.title} url={node.url} size={14} />
+      {/if}
       <span class="title" title={node.url ?? node.title}>{node.title || node.url}</span>
       {#if node.kind === 'bookmark'}
         <span class="domain">{domainOf(node.url)}</span>

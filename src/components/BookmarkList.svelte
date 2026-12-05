@@ -3,6 +3,7 @@
   import { domainOf } from '../lib/bookmarks/query';
   import type { SnapshotNode } from '../lib/bookmarks/types';
   import { i18n } from '../stores/locale.svelte';
+  import FaviconIcon from './FaviconIcon.svelte';
 
   interface Props {
     rows: Row[];
@@ -34,6 +35,7 @@
         <!-- Opening is the row's own action; selecting is the checkbox's. Two
              controls, so a click never means both (pinmark issue #3). -->
         <button class="open" type="button" onclick={() => onopen(node)} title={node.url}>
+          <FaviconIcon title={node.title} url={node.url} />
           <span class="title">{node.title || node.url}</span>
           <span class="domain">{domainOf(node.url)}</span>
         </button>
