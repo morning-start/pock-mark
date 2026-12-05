@@ -1,0 +1,38 @@
+import type { Change, ChangeSet, Snapshot } from './types';
+
+/**
+ * Message contract between the manager/popup and the service worker. Every
+ * bookmark write in the product goes through `bookmarks:apply`; the worker owns
+ * the single `UndoStack`.
+ */
+export type BookmarkRequest =
+  | { type: 'bookmarks:snapshot' }
+  | { type: 'bookmarks:diff'; target: Snapshot }
+  | { type: 'bookmarks:apply'; changes: Change[]; label?: string }
+  | { type: 'bookmarks:undo' };
+
+export interface BookmarkOk<T> {
+  ok: true;
+  data: T;
+}
+
+export interface BookmarkErr {
+  ok: false;
+  error: string;
+}
+
+export type BookmarkReply<T> = BookmarkOk<T> | BookmarkErr;
+
+export interface SnapshotReply {
+  snapshot: Snapshot;
+}
+
+export interface DiffReply {
+  changes: ChangeSet['changes'];
+}
+
+export interface ApplyReply {
+  entryId: string;
+  applied: number;
+  undoLabel: string | null;
+}
