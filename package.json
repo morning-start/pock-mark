@@ -1,9 +1,9 @@
 {
-  "name": "wxt-svelte-starter",
-  "version": "0.0.0",
+  "name": "pock-mark",
+  "version": "0.1.0",
   "private": true,
-  "description": "manifest.json description",
   "type": "module",
+  "description": "A bookmark manager for your browser: WebDAV sync, agent-assisted tidying, and selective import.",
   "scripts": {
     "dev": "wxt",
     "dev:firefox": "wxt -b firefox",
@@ -12,6 +12,8 @@
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
     "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "postinstall": "wxt prepare"
   },
   "devDependencies": {
@@ -22,6 +24,7 @@
     "tslib": "^2.8.1",
     "typescript": "^5.9.3",
     "vite": "^8.1.5",
+    "vitest": "^3.2.4",
     "web-ext": "^10.5.0",
     "wxt": "^0.21.3"
   }

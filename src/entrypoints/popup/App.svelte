@@ -1,42 +1,63 @@
 <script lang="ts">
-  import svelteLogo from '../../assets/svelte.svg'
-  import Counter from '../../lib/Counter.svelte'
+  import { onMount } from 'svelte';
+
+  interface Counts {
+    bookmarks: number;
+    folders: number;
+  }
+
+  let counts = $state<Counts | null>(null);
+  let error = $state<string | null>(null);
+
+  const version = browser.runtime.getManifest().version;
+
+  function countTree(nodes: Browser.bookmarks.BookmarkTreeNode[]): Counts {
+    let bookmarks = 0;
+    let folders = 0;
+    for (const node of nodes) {
+      if (node.url) {
+        bookmarks += 1;
+      } else {
+        folders += 1;
+        if (node.children) {
+          const child = countTree(node.children);
+          bookmarks += child.bookmarks;
+          folders += child.folders;
+        }
+      }
+    }
+    return { bookmarks, folders };
+  }
+
+  onMount(async () => {
+    try {
+      counts = countTree(await browser.bookmarks.getTree());
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    }
+  });
 </script>
 
 <main>
-  <div>
-    <a href="https://wxt.dev" target="_blank" rel="noreferrer">
-      <img src="/wxt.svg" class="logo" alt="WXT Logo" />
-    </a>
-    <a href="https://svelte.dev" target="_blank" rel="noreferrer">
-      <img src={svelteLogo} class="logo svelte" alt="Svelte Logo" />
-    </a>
-  </div>
-  <h1>WXT + Svelte</h1>
+  <h1>Pockmark</h1>
+  <p class="subtitle">v{version}</p>
 
-  <div class="card">
-    <Counter />
-  </div>
+  {#if error}
+    <p class="error">无法读取书签：{error}</p>
+  {:else if counts}
+    <section class="stats">
+      <div class="stat">
+        <span class="stat-value">{counts.bookmarks}</span>
+        <span class="stat-label">书签</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">{counts.folders}</span>
+        <span class="stat-label">文件夹</span>
+      </div>
+    </section>
+  {:else}
+    <p class="note">正在读取书签…</p>
+  {/if}
 
-  <p class="read-the-docs">
-    Click on the WXT and Svelte logos to learn more
-  </p>
+  <p class="note">管理器界面与同步正在开发中。</p>
 </main>
-
-<style>
-  .logo {
-    height: 6em;
-    padding: 1.5em;
-    will-change: filter;
-    transition: filter 300ms;
-  }
-  .logo:hover {
-    filter: drop-shadow(0 0 2em #54bc4ae0);
-  }
-  .logo.svelte:hover {
-    filter: drop-shadow(0 0 2em #ff3e00aa);
-  }
-  .read-the-docs {
-    color: #888;
-  }
-</style>

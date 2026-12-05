@@ -1,3 +1,6 @@
+import { logger } from '../lib/logger';
+
 export default defineBackground(() => {
-  console.log('Hello background!', { id: browser.runtime.id });
+  const { version } = browser.runtime.getManifest();
+  logger.info(`Pockmark v${version} background started`);
 });
