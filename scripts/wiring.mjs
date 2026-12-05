@@ -121,9 +121,35 @@ for (const file of orphanFiles) {
 const stale = [...allowTodo].filter((key) => !orphanFiles.some((file) => posix(file) === key));
 const unlisted = todo.filter((key) => !allowTodo.has(key));
 
+// ---- cross-check: every error code used in src/ must exist in the catalogue ----
+// Part four of the Batch 0 gate, activated in Batch 4 together with the closed
+// set it needs (docs/design/03-分批计划.md). A code that is thrown but never
+// registered would otherwise surface only as an unreadable message in the UI.
+const CATALOGUE = join(SRC, 'lib', 'sync', 'error-codes.ts');
+const usedCodes = [];
+const registeredCodes = new Set();
+
+if (existsSync(CATALOGUE)) {
+  const source = readFileSync(CATALOGUE, 'utf8');
+  const start = source.indexOf('export const SYNC_ERROR_CODES');
+  const end = source.indexOf('} as const', start);
+  const block = start >= 0 && end > start ? source.slice(start, end) : '';
+  for (const match of block.matchAll(/^\s{2}([A-Z][A-Z0-9_]+):\s*\{/gm)) {
+    registeredCodes.add(match[1]);
+  }
+  for (const file of modules) {
+    const text = readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/new SyncError\(\s*'([A-Z][A-Z0-9_]*)'/g)) {
+      usedCodes.push({ file: posix(file), code: match[1] });
+    }
+  }
+}
+
+const unregisteredCodes = usedCodes.filter(({ code }) => !registeredCodes.has(code));
+
 console.log(
   `wiring: ${modules.length} modules (${entrypoints.length} entrypoints), ` +
-    `todo=${todo.length} maxTodo=${maxTodo} keep=${keep.length}`,
+    `todo=${todo.length} maxTodo=${maxTodo} keep=${keep.length} codes=${registeredCodes.size}`,
 );
 for (const key of todo) console.log(`  todo  ${key}`);
 for (const key of keep) console.log(`  keep  ${key}`);
@@ -141,6 +167,15 @@ if (stale.length > 0) {
 }
 if (todo.length > maxTodo) {
   console.error(`wiring: todo=${todo.length} exceeds maxTodo=${maxTodo} — the ratchet only goes down`);
+  status = 1;
+}
+if (unregisteredCodes.length > 0) {
+  console.error(`wiring: ${unregisteredCodes.length} error code(s) used but not in the catalogue:`);
+  for (const { file, code } of unregisteredCodes) console.error(`  unregistered ${code} at ${file}`);
+  status = 1;
+}
+if (existsSync(CATALOGUE) && registeredCodes.size === 0) {
+  console.error('wiring: the error-code catalogue is empty — parsing it is probably broken');
   status = 1;
 }
 

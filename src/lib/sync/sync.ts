@@ -1,0 +1,155 @@
+import type { BookmarkApi, Change, Snapshot, SnapshotNode } from '../bookmarks/types';
+import { applyChanges } from '../bookmarks/actions';
+import { diffSnapshots } from '../bookmarks/diff';
+import { sameTree, toSnapshot } from '../bookmarks/snapshot';
+import { SyncError, toSyncError } from './error-codes';
+import type { WebDavClient } from './webdav';
+
+/**
+ * Three-way sync between the browser's bookmarks, the last synced snapshot and
+ * the file on the server.
+ *
+ * The browser stays the source of truth: "pull" means applying the remote
+ * changes locally through `applyChanges()`, never overwriting the local tree
+ * wholesale. When both sides moved since the last sync, nothing is written and
+ * the two changesets go to the conflict box — silent last-writer-wins is the
+ * failure this batch exists to prevent.
+ */
+
+export interface SyncState {
+  /** Snapshot as of the last successful sync; null before the first one. */
+  base: Snapshot | null;
+  lastSyncAt: number | null;
+}
+
+export interface ConflictBoxEntry {
+  at: number;
+  localChanges: Change[];
+  remoteChanges: Change[];
+}
+
+export type SyncAction = 'noop' | 'push' | 'pull' | 'conflict';
+
+export interface SyncOutcome {
+  action: SyncAction;
+  localChanges: Change[];
+  remoteChanges: Change[];
+  /** Number of changes applied locally (pull only). */
+  applied: number;
+  conflict: ConflictBoxEntry | null;
+  /** State to persist when the caller keeps it. */
+  nextState: SyncState;
+}
+
+export interface RemoteSnapshotStore {
+  read(): Promise<Snapshot | null>;
+  write(snapshot: Snapshot): Promise<void>;
+}
+
+/** Production adapter: one JSON file next to whatever else lives in the folder. */
+export function createRemoteStore(client: WebDavClient, fileName = 'snapshot.json'): RemoteSnapshotStore {
+  return {
+    async read() {
+      const raw = await client.get(fileName);
+      if (raw === null) return null;
+      return parseSnapshot(raw);
+    },
+    async write(snapshot) {
+      await client.put(fileName, JSON.stringify(snapshot));
+    },
+  };
+}
+
+/** Rejects a file that is not a snapshot instead of importing garbage. */
+export function parseSnapshot(raw: string): Snapshot {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (cause) {
+    throw new SyncError('PARSE_FAILED', { cause, detail: 'not JSON' });
+  }
+  if (!isSnapshot(parsed)) throw new SyncError('PARSE_FAILED', { detail: 'unexpected shape' });
+  return parsed;
+}
+
+function isSnapshot(value: unknown): value is Snapshot {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as { takenAt?: unknown; roots?: unknown };
+  if (typeof candidate.takenAt !== 'number') return false;
+  if (!Array.isArray(candidate.roots)) return false;
+  return candidate.roots.every(isNode);
+}
+
+function isNode(value: unknown): value is SnapshotNode {
+  if (typeof value !== 'object' || value === null) return false;
+  const node = value as { id?: unknown; title?: unknown; url?: unknown; children?: unknown };
+  if (typeof node.id !== 'string' || typeof node.title !== 'string') return false;
+  if (node.url !== undefined && typeof node.url !== 'string') return false;
+  if (node.children !== undefined && !Array.isArray(node.children)) return false;
+  return true;
+}
+
+export async function syncOnce(
+  api: BookmarkApi,
+  store: RemoteSnapshotStore,
+  state: SyncState,
+  options: { now?: () => number } = {},
+): Promise<SyncOutcome> {
+  const now = options.now ?? Date.now;
+  const local = toSnapshot(await api.getTree());
+  const remote = await store.read();
+
+  // Nothing on the server yet: this device is the first writer.
+  if (!remote) {
+    await store.write(local);
+    return outcome('push', [], [], 0, null, { base: local, lastSyncAt: now() });
+  }
+
+  const remoteChanges = state.base ? diffSnapshots(state.base, remote).changes : [];
+  const localChanges = state.base ? diffSnapshots(state.base, local).changes : [];
+
+  if (!state.base) {
+    // First sync against an existing file: identical is safe, different is not.
+    if (sameTree(local, remote)) {
+      return outcome('noop', [], [], 0, null, { base: local, lastSyncAt: now() });
+    }
+    return outcome('conflict', [], [], 0, conflictEntry(now(), [], []), state);
+  }
+
+  if (remoteChanges.length === 0 && localChanges.length === 0) {
+    return outcome('noop', [], [], 0, null, { base: local, lastSyncAt: now() });
+  }
+
+  if (remoteChanges.length > 0 && localChanges.length > 0) {
+    return outcome('conflict', localChanges, remoteChanges, 0, conflictEntry(now(), localChanges, remoteChanges), state);
+  }
+
+  if (remoteChanges.length > 0) {
+    const toApply = diffSnapshots(local, remote).changes;
+    const entry = await applyChanges(api, toApply, { label: '同步：拉取远端变更' });
+    return outcome('pull', [], remoteChanges, entry.changes.length, null, {
+      base: remote,
+      lastSyncAt: now(),
+    });
+  }
+
+  await store.write(local);
+  return outcome('push', localChanges, [], 0, null, { base: local, lastSyncAt: now() });
+}
+
+function conflictEntry(at: number, localChanges: Change[], remoteChanges: Change[]): ConflictBoxEntry {
+  return { at, localChanges, remoteChanges };
+}
+
+function outcome(
+  action: SyncAction,
+  localChanges: Change[],
+  remoteChanges: Change[],
+  applied: number,
+  conflict: ConflictBoxEntry | null,
+  nextState: SyncState,
+): SyncOutcome {
+  return { action, localChanges, remoteChanges, applied, conflict, nextState };
+}
+
+export { toSyncError };
