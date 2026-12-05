@@ -121,40 +121,51 @@ for (const file of orphanFiles) {
 const stale = [...allowTodo].filter((key) => !orphanFiles.some((file) => posix(file) === key));
 const unlisted = todo.filter((key) => !allowTodo.has(key));
 
-// ---- cross-check: every error code used in src/ must exist in the catalogue ----
-// Part four of the Batch 0 gate, activated in Batch 4 together with the closed
-// set it needs (docs/design/03-分批计划.md). A code that is thrown but never
-// registered would otherwise surface only as an unreadable message in the UI.
-const CATALOGUE = join(SRC, 'lib', 'sync', 'error-codes.ts');
-const usedCodes = [];
-const registeredCodes = new Set();
+let status = 0;
 
-if (existsSync(CATALOGUE)) {
-  const source = readFileSync(CATALOGUE, 'utf8');
-  const start = source.indexOf('export const SYNC_ERROR_CODES');
-  const end = source.indexOf('} as const', start);
-  const block = start >= 0 && end > start ? source.slice(start, end) : '';
-  for (const match of block.matchAll(/^\s{2}([A-Z][A-Z0-9_]+):\s*\{/gm)) {
-    registeredCodes.add(match[1]);
+// ---- cross-check: every error code used in src/ must exist in its catalogue ----
+// The fourth part of the gate: a code that is thrown but never registered would
+// otherwise reach the user as an unreadable fragment.
+const CATALOGUES = [
+  { className: 'SyncError', file: join(SRC, 'lib', 'sync', 'error-codes.ts'), table: 'SYNC_ERROR_CODES', label: 'codes' },
+  { className: 'AgentError', file: join(SRC, 'lib', 'agent', 'errors.ts'), table: 'AGENT_ERROR_CODES', label: 'agentCodes' },
+];
+
+const unregisteredCodes = [];
+const catalogueSummary = [];
+
+for (const catalogue of CATALOGUES) {
+  if (!existsSync(catalogue.file)) continue;
+  const source = readFileSync(catalogue.file, 'utf8');
+  const startIndex = source.indexOf(`export const ${catalogue.table}`);
+  const endIndex = source.indexOf('} as const', startIndex);
+  const body = startIndex >= 0 && endIndex > startIndex ? source.slice(startIndex, endIndex) : '';
+  const registered = new Set([...body.matchAll(/^\s{2}([A-Z][A-Z0-9_]+):\s*\{/gm)].map((match) => match[1]));
+  catalogueSummary.push(`${catalogue.label}=${registered.size}`);
+
+  if (registered.size === 0) {
+    console.error(`wiring: catalogue ${catalogue.table} parsed as empty — the scanner is probably broken`);
+    status = 1;
+    continue;
   }
+
+  const pattern = new RegExp(`new ${catalogue.className}\\(\\s*'([A-Z][A-Z0-9_]*)'`, 'g');
   for (const file of modules) {
     const text = readFileSync(file, 'utf8');
-    for (const match of text.matchAll(/new SyncError\(\s*'([A-Z][A-Z0-9_]*)'/g)) {
-      usedCodes.push({ file: posix(file), code: match[1] });
+    for (const match of text.matchAll(pattern)) {
+      if (!registered.has(match[1])) {
+        unregisteredCodes.push({ file: posix(file), code: match[1], className: catalogue.className });
+      }
     }
   }
 }
 
-const unregisteredCodes = usedCodes.filter(({ code }) => !registeredCodes.has(code));
-
 console.log(
   `wiring: ${modules.length} modules (${entrypoints.length} entrypoints), ` +
-    `todo=${todo.length} maxTodo=${maxTodo} keep=${keep.length} codes=${registeredCodes.size}`,
+    `todo=${todo.length} maxTodo=${maxTodo} keep=${keep.length} ${catalogueSummary.join(' ')}`,
 );
 for (const key of todo) console.log(`  todo  ${key}`);
 for (const key of keep) console.log(`  keep  ${key}`);
-
-let status = 0;
 
 if (unlisted.length > 0) {
   console.error(`wiring: ${unlisted.length} unlisted orphan module(s) — wire them or add to allowlist.todo`);
@@ -171,11 +182,9 @@ if (todo.length > maxTodo) {
 }
 if (unregisteredCodes.length > 0) {
   console.error(`wiring: ${unregisteredCodes.length} error code(s) used but not in the catalogue:`);
-  for (const { file, code } of unregisteredCodes) console.error(`  unregistered ${code} at ${file}`);
-  status = 1;
-}
-if (existsSync(CATALOGUE) && registeredCodes.size === 0) {
-  console.error('wiring: the error-code catalogue is empty — parsing it is probably broken');
+  for (const { file, code, className } of unregisteredCodes) {
+    console.error(`  unregistered ${code} at ${file} (${className})`);
+  }
   status = 1;
 }
 

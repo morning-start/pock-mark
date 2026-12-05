@@ -16,6 +16,13 @@ import {
 import { WebDavClient } from '../lib/sync/webdav';
 import { ALARM_NAME, DEFAULT_SETTINGS, validateSettings, type SyncSettings } from '../lib/sync/settings';
 import type { SyncRequest } from '../lib/sync/messages';
+import { AgentError, isAgentError, toAgentError } from '../lib/agent/errors';
+import { requestAnswer } from '../lib/agent/client';
+import { MAX_BOOKMARKS_PER_REQUEST, SYSTEM_PROMPT, buildUserPrompt, projectBookmarks } from '../lib/agent/prompt';
+import { parseAgentAnswer, restrictToSent } from '../lib/agent/schema';
+import { buildPreview } from '../lib/agent/preview';
+import type { AgentConfigShape, AgentRequest, AgentSuggestionReply } from '../lib/agent/messages';
+import type { SnapshotNode } from '../lib/bookmarks/types';
 
 const CONFIG_KEY = 'syncConfig';
 const STATE_KEY = 'syncState';
@@ -89,6 +96,10 @@ export default defineBackground(() => {
             data: { url: result.settings.url, intervalMinutes: result.settings.intervalMinutes },
           };
         }
+        case 'agent:suggest': {
+          const data = await suggest();
+          return { ok: true, data };
+        }
         case 'sync:resolve': {
           const store = await configuredStore();
           const outcome = await resolveConflict(api, store, message.choice);
@@ -97,6 +108,10 @@ export default defineBackground(() => {
         }
       }
     } catch (cause) {
+      if (isAgentError(cause)) {
+        logger.error('agent request failed', { type: message.type, code: cause.code });
+        return { ok: false, error: cause.message };
+      }
       const error = toSyncError(cause);
       logger.error('request failed', { type: message.type, code: error.code, error: error.message });
       return { ok: false, error: error.message };
@@ -141,15 +156,60 @@ export default defineBackground(() => {
     return createRemoteStore(await configuredClient());
   }
 
+  /**
+   * One suggestion round. Sends titles and urls only (AGENTS.md §5) and returns
+   * a preview — nothing is written here; applying happens after the person
+   * confirms, through the same applyChanges() as every other edit.
+   */
+  async function suggest(): Promise<AgentSuggestionReply> {
+    const config = await loadAgentConfig();
+    const snapshot = toSnapshot(await api.getTree());
+    const all = projectBookmarks(flatBookmarks(snapshot.roots));
+    if (all.length === 0) throw new AgentError('EMPTY_INPUT');
+
+    const sent = all.slice(0, MAX_BOOKMARKS_PER_REQUEST);
+    const raw = await requestAnswer(config, {
+      system: SYSTEM_PROMPT,
+      user: buildUserPrompt(sent, folderTitles(snapshot.roots)),
+    });
+    const answer = restrictToSent(parseAgentAnswer(raw), sent);
+    const preview = buildPreview(snapshot, answer.suggestions);
+    return { preview, rejected: answer.rejected, sent: sent.length, total: all.length };
+  }
+
+  async function loadAgentConfig(): Promise<AgentConfigShape> {
+    const stored = (await browser.storage.local.get('agentConfig')) as { agentConfig?: Partial<AgentConfigShape> };
+    const config = stored.agentConfig;
+    if (!config?.baseUrl || !config.apiKey) throw new AgentError('NOT_CONFIGURED');
+    return { baseUrl: config.baseUrl, apiKey: config.apiKey, model: config.model ?? '' };
+  }
+
+  function flatBookmarks(nodes: SnapshotNode[], out: { id: string; title: string; url: string }[] = []) {
+    for (const node of nodes) {
+      if (node.url) out.push({ id: node.id, title: node.title, url: node.url });
+      else flatBookmarks(node.children ?? [], out);
+    }
+    return out;
+  }
+
+  function folderTitles(nodes: SnapshotNode[], out: string[] = []): string[] {
+    for (const node of nodes) {
+      if (node.url) continue;
+      out.push(node.title);
+      folderTitles(node.children ?? [], out);
+    }
+    return out;
+  }
+
   async function loadState(): Promise<SyncState> {
     const stored = (await browser.storage.local.get(STATE_KEY)) as { [STATE_KEY]?: SyncState };
     return stored[STATE_KEY] ?? { base: null, lastSyncAt: null };
   }
 });
 
-function isRequest(value: unknown): value is BookmarkRequest | SyncRequest {
+function isRequest(value: unknown): value is BookmarkRequest | SyncRequest | AgentRequest {
   if (typeof value !== 'object' || value === null) return false;
   const type = (value as { type?: unknown }).type;
   if (typeof type !== 'string') return false;
-  return type.startsWith('bookmarks:') || type.startsWith('sync:');
+  return type.startsWith('bookmarks:') || type.startsWith('sync:') || type.startsWith('agent:');
 }
