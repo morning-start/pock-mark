@@ -15,7 +15,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "postinstall": "wxt prepare",
-    "wiring": "node scripts/wiring.mjs"
+    "wiring": "node scripts/wiring.mjs",
+    "smoke": "node scripts/cdp-smoke.mjs --extension .output/chrome-mv3 --host-perm no",
+    "smoke:granted": "node scripts/cdp-smoke.mjs --extension .output/chrome-mv3"
   },
   "devDependencies": {
     "@tsconfig/svelte": "^5.0.8",
