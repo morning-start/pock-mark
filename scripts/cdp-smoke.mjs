@@ -188,6 +188,8 @@ async function main() {
       ['import', 'import.html', [1180, 860]],
       ['settings', 'settings.html', [1180, 860]],
       ['manager-narrow', 'manager.html', [430, 860]],
+      ['grid', 'manager.html', [1180, 860]],
+      ['dark', 'manager.html', [1180, 860]],
     ]) {
       await page.call('Emulation.setDeviceMetricsOverride', {
         width: size[0],
@@ -197,6 +199,14 @@ async function main() {
       });
       await go(path);
       await sleep(600);
+      if (name === 'grid') {
+        await clickButton('导航模式');
+        await sleep(500);
+      }
+      if (name === 'dark') {
+        await clickSelector('.icon');
+        await sleep(500);
+      }
       console.log('shot', await shot(name));
     }
     browser.ws.close();
@@ -222,7 +232,7 @@ async function main() {
   await sleep(500);
   const selected = await text();
   const pagesAfter = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').length;
-  record('checkbox selects without opening a tab', selected.includes('已选 1 项') && pagesAfter === pagesBefore);
+  record('checkbox selects without opening a tab', selected.includes('1 已选') && pagesAfter === pagesBefore, selected.slice(0, 70));
 
   await clickButton('删除');
   const deleted = await waitFor('document.body.innerText.includes("2 个书签")', 6000);

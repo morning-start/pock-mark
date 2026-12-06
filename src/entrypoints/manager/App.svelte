@@ -2,6 +2,7 @@
   import { fly, fade } from 'svelte/transition';
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
+  import BookmarkGrid from '../../components/BookmarkGrid.svelte';
   import BookmarkList from '../../components/BookmarkList.svelte';
   import SuggestionPanel from '../../components/SuggestionPanel.svelte';
   import type { BookmarkReply } from '../../lib/bookmarks/messages';
@@ -18,15 +19,23 @@
     total: number;
   }
 
-  interface FolderRow {
+  interface FoldRow {
     id: string;
     title: string;
     depth: number;
     count: number;
+    hasChildren: boolean;
+    parentId: string | null;
   }
+
+  type ViewMode = 'list' | 'grid';
+  type Theme = 'light' | 'dark';
 
   let query = $state('');
   let folderId = $state<string | null>(null);
+  let view = $state<ViewMode>('list');
+  let theme = $state<Theme>('light');
+  let expanded = new SvelteSet<string>();
   let preview = $state<Preview | null>(null);
   let meta = $state<{ sent: number; total: number; rejected: number } | null>(null);
   let selected = new SvelteSet<string>();
@@ -34,21 +43,47 @@
   let actionError = $state<string | null>(null);
   let notice = $state<string | null>(null);
   let searchInput = $state<HTMLInputElement | null>(null);
+  let creating = $state(false);
+  let newFolderName = $state('');
+  let newFolderInput = $state<HTMLInputElement | null>(null);
 
+  const version = browser.runtime.getManifest().version;
   const roots = $derived(bookmarks.snapshot?.roots ?? []);
   const all = $derived(collectBookmarks(roots));
   const totalAll = $derived(countBookmarks(roots));
 
   const folders = $derived.by(() => {
-    const out: FolderRow[] = [];
-    const walk = (nodes: SnapshotNode[], depth: number) => {
+    const out: FoldRow[] = [];
+    const walk = (nodes: SnapshotNode[], depth: number, parentId: string | null) => {
       for (const node of nodes) {
         if (node.url) continue;
-        out.push({ id: node.id, title: node.title, depth, count: countBookmarks(node.children ?? []) });
-        walk(node.children ?? [], depth + 1);
+        const children = (node.children ?? []).filter((child) => !child.url);
+        out.push({
+          id: node.id,
+          title: node.title,
+          depth,
+          count: countBookmarks(node.children ?? []),
+          hasChildren: children.length > 0,
+          parentId,
+        });
+        walk(node.children ?? [], depth + 1, node.id);
       }
     };
-    walk(roots, 0);
+    walk(roots, 0, null);
+    return out;
+  });
+
+  /** Rows that are visible given the collapsed folders. */
+  const visibleFolders = $derived.by(() => {
+    const out: FoldRow[] = [];
+    const hiddenBelow = new Map<number, string>();
+    for (const row of folders) {
+      const collapsedAncestor = [...hiddenBelow.values()].some((id) => isAncestor(id, row.id));
+      if (!collapsedAncestor) {
+        out.push(row);
+        if (row.hasChildren && !expanded.has(row.id)) hiddenBelow.set(row.depth, row.id);
+      }
+    }
     return out;
   });
 
@@ -69,25 +104,57 @@
       : scope,
   );
 
-  const selectionSize = $derived(bookmarks.selected.size);
+  const currentFolderTitle = $derived(
+    folderId ? (folders.find((folder) => folder.id === folderId)?.title ?? i18n.t('manager.all')) : i18n.t('manager.all'),
+  );
 
   onMount(() => {
     void i18n.init();
     void bookmarks.refresh();
+    void loadTheme();
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === '/' && document.activeElement?.tagName !== 'INPUT') {
+      const inField = document.activeElement instanceof HTMLInputElement && document.activeElement.type !== 'checkbox';
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault();
         searchInput?.focus();
+        searchInput?.select();
+        return;
       }
-      if (event.key === 'Escape' && document.activeElement === searchInput) {
-        query = '';
-        searchInput?.blur();
+      if (event.key === '/' && !inField) {
+        event.preventDefault();
+        searchInput?.focus();
+        return;
+      }
+      if (event.key === 'Escape') {
+        if (document.activeElement === searchInput) {
+          query = '';
+          searchInput?.blur();
+        } else {
+          bookmarks.clearSelection();
+        }
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a' && !inField) {
+        event.preventDefault();
+        selectAll();
+      }
+      if (event.key === 'Delete' && !inField && bookmarks.selected.size > 0) {
+        event.preventDefault();
+        void removeSelected();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  $effect(() => {
+    if (creating && newFolderInput) newFolderInput.focus();
+  });
+
+  function isAncestor(candidate: string, id: string): boolean {
+    const node = findNode(roots, candidate);
+    return node ? findNode(node.children ?? [], id) !== null : false;
+  }
 
   function findNode(nodes: SnapshotNode[], id: string): SnapshotNode | null {
     for (const node of nodes) {
@@ -109,6 +176,42 @@
     return reply.data;
   }
 
+  async function loadTheme(): Promise<void> {
+    const stored = (await browser.storage.local.get('theme')) as { theme?: Theme };
+    if (stored.theme === 'dark' || stored.theme === 'light') {
+      theme = stored.theme;
+    } else {
+      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    applyTheme();
+    const storedView = (await browser.storage.local.get('viewMode')) as { viewMode?: ViewMode };
+    if (storedView.viewMode === 'grid' || storedView.viewMode === 'list') view = storedView.viewMode;
+  }
+
+  function applyTheme(): void {
+    document.documentElement.dataset.theme = theme;
+  }
+
+  async function toggleTheme(): Promise<void> {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    applyTheme();
+    await browser.storage.local.set({ theme });
+  }
+
+  async function setView(next: ViewMode): Promise<void> {
+    view = next;
+    await browser.storage.local.set({ viewMode: next });
+  }
+
+  function selectAll(): void {
+    const everySelected = items.length > 0 && items.every((item) => bookmarks.isSelected(item.node.id));
+    bookmarks.clearSelection();
+    if (everySelected) return;
+    for (const item of items) {
+      if (!bookmarks.isSelected(item.node.id)) bookmarks.toggle(item.node.id);
+    }
+  }
+
   async function removeSelected(): Promise<void> {
     try {
       await bookmarks.deleteSelected();
@@ -122,6 +225,24 @@
       await bookmarks.undo();
     } catch (cause) {
       console.error('[pockmark] undo failed', cause);
+    }
+  }
+
+  async function createFolder(): Promise<void> {
+    const title = newFolderName.trim();
+    if (!title) {
+      creating = false;
+      return;
+    }
+    try {
+      const parentId = folderId ?? roots[0]?.id;
+      if (!parentId) throw new Error(i18n.t('manager.newFolder'));
+      await send({ type: 'bookmarks:apply', changes: [{ kind: 'create', tempId: 'new-folder', parentId, title }], label: 'folder' });
+      newFolderName = '';
+      creating = false;
+      await bookmarks.refresh();
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
     }
   }
 
@@ -183,121 +304,175 @@
   }
 </script>
 
-<div class="shell">
-  <aside class="rail">
+<div class="app">
+  <header class="topbar">
     <div class="brand">
-      <span class="mark" aria-hidden="true">P</span>
-      <span class="brand-text">
-        <strong>Pockmark</strong>
-        <small>{i18n.t('manager.count', { count: totalAll })}</small>
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M6 4.5h9.5A2.5 2.5 0 0 1 18 7v12.5l-6-3.4-6 3.4z" stroke-linejoin="round" />
+        </svg>
       </span>
+      <strong>Pockmark</strong>
+      <span class="version">v{version}</span>
     </div>
 
-    <nav class="nav">
-      <button class="nav-item" class:active={folderId === null} onclick={() => (folderId = null)}>
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-          <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v7A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5z" stroke-linejoin="round" />
-        </svg>
-        <span class="nav-label">{i18n.t('manager.all')}</span>
-        <span class="badge">{totalAll}</span>
-      </button>
-      {#if folders.length > 0}
-        <p class="nav-group">{i18n.t('manager.folders')}</p>
-      {/if}
-      {#each folders as folder (folder.id)}
-        <button
-          class="nav-item"
-          class:active={folderId === folder.id}
-          style="--depth: {folder.depth}"
-          onclick={() => (folderId = folder.id)}
-        >
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v7A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5z" stroke-linejoin="round" />
-          </svg>
-          <span class="nav-label">{folder.title || i18n.t('manager.unnamedFolder')}</span>
-          <span class="badge">{folder.count}</span>
+    <div class="search">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m16 16 4 4" stroke-linecap="round" />
+      </svg>
+      <input
+        bind:this={searchInput}
+        bind:value={query}
+        type="search"
+        placeholder={i18n.t('manager.search.placeholder')}
+        aria-label={i18n.t('manager.search.label')}
+      />
+      <kbd>⌘F</kbd>
+    </div>
+
+    <div class="topbar-right">
+      <span class="count">{i18n.t('manager.bookmarkCount', { count: totalAll })}</span>
+      <div class="segmented" role="group">
+        <button type="button" class:active={view === 'grid'} onclick={() => setView('grid')}>
+          {i18n.t('manager.view.grid')}
         </button>
-      {/each}
-    </nav>
+        <button type="button" class:active={view === 'list'} onclick={() => setView('list')}>
+          {i18n.t('manager.view.list')}
+        </button>
+      </div>
+      <button type="button" class="icon" title={i18n.t('manager.theme')} aria-label={i18n.t('manager.theme')} onclick={toggleTheme}>
+        {theme === 'dark' ? '☀' : '☾'}
+      </button>
+    </div>
+  </header>
 
-    <footer class="rail-footer">
-      <a href="/import.html">{i18n.t('import.title')}</a>
-      <a href="/settings.html">{i18n.t('settings.title')}</a>
-    </footer>
-  </aside>
+  <div class="body">
+    <aside class="rail">
+      <nav class="tree">
+        <button class="node root" class:active={folderId === null} onclick={() => (folderId = null)}>
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7">
+              <rect x="4" y="5" width="16" height="6" rx="1.6" />
+              <rect x="4" y="13" width="16" height="6" rx="1.6" />
+            </svg>
+          </span>
+          <span class="label">{i18n.t('manager.all')}</span>
+          <span class="badge">{totalAll}</span>
+        </button>
 
-  <section class="main">
-    <header class="topbar">
-      <div class="search">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <circle cx="11" cy="11" r="6.5" />
-          <path d="m16 16 4 4" stroke-linecap="round" />
-        </svg>
-        <input
-          bind:this={searchInput}
-          bind:value={query}
-          type="search"
-          placeholder={i18n.t('manager.search.placeholder')}
-          aria-label={i18n.t('manager.search.label')}
-        />
-        <kbd>/</kbd>
+        {#each visibleFolders as row (row.id)}
+          <div class="node-row" style="--depth: {row.depth}">
+            {#if row.hasChildren}
+              <button
+                class="chevron"
+                class:open={expanded.has(row.id)}
+                aria-label={row.title}
+                onclick={() => (expanded.has(row.id) ? expanded.delete(row.id) : expanded.add(row.id))}
+              >
+                <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <path d="m9 6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            {:else}
+              <span class="chevron-space"></span>
+            {/if}
+            <button class="node" class:active={folderId === row.id} onclick={() => (folderId = row.id)}>
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7">
+                  <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v7A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5z" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="label">{row.title || i18n.t('manager.unnamedFolder')}</span>
+              <span class="badge">{row.count}</span>
+            </button>
+          </div>
+        {/each}
+      </nav>
+
+      <div class="rail-foot">
+        {#if creating}
+          <input
+            bind:this={newFolderInput}
+            bind:value={newFolderName}
+            class="new-folder"
+            placeholder={i18n.t('manager.newFolderPlaceholder')}
+            onkeydown={(event) => {
+              if (event.key === 'Enter') void createFolder();
+              if (event.key === 'Escape') { creating = false; newFolderName = ''; }
+            }}
+            onblur={() => { if (!newFolderName.trim()) creating = false; }}
+          />
+        {:else}
+          <button class="new-folder-btn" onclick={() => { creating = true; newFolderName = ''; }}>
+            + {i18n.t('manager.newFolder')}
+          </button>
+        {/if}
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <span class="folder-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+              <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v7A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5z" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <h1>{currentFolderTitle}</h1>
+          <span class="meta">{i18n.t('manager.bookmarkCount', { count: items.length })} · {i18n.t('manager.selectedCount', { count: bookmarks.selected.size })}</span>
+        </div>
+        <div class="toolbar-right">
+          <button type="button" onclick={selectAll} disabled={items.length === 0}>{i18n.t('manager.selectAll')}</button>
+          <button type="button" class="danger" onclick={removeSelected} disabled={bookmarks.selected.size === 0}>
+            {i18n.t('common.delete')}
+          </button>
+          <button type="button" class="primary" onclick={suggest} disabled={suggesting}>
+            {suggesting ? i18n.t('manager.suggest.busy') : i18n.t('manager.suggest')}
+          </button>
+        </div>
       </div>
 
-      <button type="button" class="primary" onclick={suggest} disabled={suggesting}>
-        {suggesting ? i18n.t('manager.suggest.busy') : i18n.t('manager.suggest')}
-      </button>
-    </header>
+      <div class="content">
+        {#if actionError}
+          <p class="banner error" role="alert" transition:fade={{ duration: 140 }}>{actionError}</p>
+        {/if}
+        {#if notice}
+          <p class="banner ok" role="status" transition:fade={{ duration: 140 }}>{notice}</p>
+        {/if}
 
-    <div class="scroll">
-      {#if actionError}
-        <p class="banner error" role="alert" transition:fade={{ duration: 160 }}>{actionError}</p>
-      {/if}
-      {#if notice}
-        <p class="banner ok" role="status" transition:fade={{ duration: 160 }}>{notice}</p>
-      {/if}
+        {#if preview && meta}
+          <div in:fly={{ y: -6, duration: 160 }}>
+            <SuggestionPanel
+              {preview}
+              sent={meta.sent}
+              total={meta.total}
+              rejected={meta.rejected}
+              selected={selected}
+              onToggle={toggleSuggestion}
+              onApply={applySuggestions}
+              onCancel={cancelSuggestions}
+            />
+          </div>
+        {/if}
 
-      {#if preview && meta}
-        <div in:fly={{ y: -8, duration: 180 }}>
-          <SuggestionPanel
-            {preview}
-            sent={meta.sent}
-            total={meta.total}
-            rejected={meta.rejected}
-            selected={selected}
-            onToggle={toggleSuggestion}
-            onApply={applySuggestions}
-            onCancel={cancelSuggestions}
-          />
+        {#if bookmarks.error}
+          <p class="banner error" role="alert">{i18n.t('manager.error', { message: bookmarks.error })}</p>
+        {:else if bookmarks.loading && !bookmarks.snapshot}
+          <p class="banner muted">{i18n.t('manager.loading')}</p>
+        {:else if view === 'grid'}
+          <BookmarkGrid {items} selected={bookmarks.selected} onopen={open} ontoggle={(node) => bookmarks.toggle(node.id)} />
+        {:else}
+          <BookmarkList {items} selected={bookmarks.selected} onopen={open} ontoggle={(node) => bookmarks.toggle(node.id)} />
+        {/if}
+      </div>
+
+      {#if bookmarks.lastAction && bookmarks.selected.size === 0}
+        <div class="toast" role="status" transition:fly={{ y: 16, duration: 160 }}>
+          <span>{bookmarks.lastAction}</span>
+          <button type="button" class="ghost" onclick={undo}>{i18n.t('common.undo')}</button>
         </div>
       {/if}
-
-      <div class="scope">
-        <h2>{folderId ? (folders.find((f) => f.id === folderId)?.title ?? i18n.t('manager.all')) : i18n.t('manager.all')}</h2>
-        <span class="scope-count">{i18n.t('manager.count', { count: items.length })}</span>
-      </div>
-
-      {#if bookmarks.error}
-        <p class="banner error" role="alert">{i18n.t('manager.error', { message: bookmarks.error })}</p>
-      {:else if bookmarks.loading && !bookmarks.snapshot}
-        <p class="banner muted">{i18n.t('manager.loading')}</p>
-      {:else}
-        <BookmarkList {items} selected={bookmarks.selected} onopen={open} ontoggle={(node) => bookmarks.toggle(node.id)} />
-      {/if}
-    </div>
-
-    {#if selectionSize > 0}
-      <div class="actionbar" transition:fly={{ y: 18, duration: 180 }}>
-        <span>{i18n.t('manager.selection.count', { count: selectionSize })}</span>
-        <button type="button" onclick={removeSelected}>{i18n.t('common.delete')}</button>
-        <button type="button" class="ghost" onclick={() => bookmarks.clearSelection()}>
-          {i18n.t('manager.selection.clear')}
-        </button>
-      </div>
-    {:else if bookmarks.lastAction}
-      <div class="toast" role="status" transition:fly={{ y: 18, duration: 180 }}>
-        <span>{bookmarks.lastAction}</span>
-        <button type="button" class="ghost" onclick={undo}>{i18n.t('common.undo')}</button>
-      </div>
-    {/if}
-  </section>
+    </main>
+  </div>
 </div>

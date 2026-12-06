@@ -1,0 +1,154 @@
+<script lang="ts">
+  import type { PathBookmark } from '../lib/bookmarks/query';
+  import { domainOf } from '../lib/bookmarks/query';
+  import type { SnapshotNode } from '../lib/bookmarks/types';
+  import { i18n } from '../stores/locale.svelte';
+  import FaviconIcon from './FaviconIcon.svelte';
+
+  interface Props {
+    items: PathBookmark[];
+    selected: ReadonlySet<string>;
+    onopen: (node: SnapshotNode) => void;
+    ontoggle: (node: SnapshotNode) => void;
+  }
+
+  let { items, selected, onopen, ontoggle }: Props = $props();
+
+  /** Group by the bookmark's own folder so the grid reads like the reference. */
+  const groups = $derived.by(() => {
+    const map = new Map<string, PathBookmark[]>();
+    for (const item of items) {
+      const key = item.path || i18n.t('manager.all');
+      const list = map.get(key);
+      if (list) list.push(item);
+      else map.set(key, [item]);
+    }
+    return [...map.entries()].map(([name, list]) => ({ name, items: list }));
+  });
+</script>
+
+{#if items.length === 0}
+  <div class="empty">
+    <div class="glyph" aria-hidden="true">🔖</div>
+    <p>{i18n.t('manager.empty')}</p>
+  </div>
+{:else}
+  <div class="columns">
+    {#each groups as group (group.name)}
+      <section class="column">
+        <header>
+          <span class="folder" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7">
+              <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v7A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5z" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <h3>{group.name}</h3>
+          <span class="count">· {group.items.length}</span>
+        </header>
+        <ul>
+          {#each group.items as item (item.node.id)}
+            <li class="card" class:selected={selected.has(item.node.id)}>
+              <span class="check">
+                <input
+                  type="checkbox"
+                  checked={selected.has(item.node.id)}
+                  aria-label={i18n.t('manager.select', { title: item.node.title || item.node.url || '' })}
+                  onchange={() => ontoggle(item.node)}
+                />
+              </span>
+              <button type="button" onclick={() => onopen(item.node)} title={domainOf(item.node.url)}>
+                <FaviconIcon title={item.node.title} url={item.node.url} size={16} />
+                <span class="title">{item.node.title || item.node.url}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
+  </div>
+{/if}
+
+<style>
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 18px 24px;
+    padding: 14px 18px 90px;
+    align-content: start;
+  }
+
+  .column header {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 2px 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .column h3 { font-size: 12.5px; font-weight: 600; color: var(--fg-soft); }
+  .folder { font-size: 12px; }
+  .count { color: var(--muted); font-size: 12px; }
+
+  .column ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+
+  .card {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background var(--fast) var(--ease);
+  }
+
+  .card:hover { border-color: var(--accent); box-shadow: var(--shadow-2); }
+  .card.selected { background: var(--accent-bg); border-color: var(--accent); }
+
+  .check {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    align-self: stretch;
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+
+  .card:hover .check,
+  .card.selected .check { opacity: 1; }
+
+  .check input { margin: 0; accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+
+  .card button {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+  }
+
+  .card button:hover { background: none; }
+
+  .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+  }
+
+  .empty {
+    display: grid;
+    place-items: center;
+    gap: 10px;
+    padding: 96px 20px;
+    color: var(--muted);
+  }
+
+  .glyph { font-size: 28px; opacity: 0.5; }
+  .empty p { margin: 0; font-size: 13px; }
+</style>
