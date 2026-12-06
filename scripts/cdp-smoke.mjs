@@ -180,6 +180,30 @@ async function main() {
     return file;
   };
 
+  const shotsOnly = arg('shots', 'no') !== 'no';
+
+  if (shotsOnly) {
+    for (const [name, path, size] of [
+      ['manager', 'manager.html', [1180, 860]],
+      ['import', 'import.html', [1180, 860]],
+      ['settings', 'settings.html', [1180, 860]],
+      ['manager-narrow', 'manager.html', [430, 860]],
+    ]) {
+      await page.call('Emulation.setDeviceMetricsOverride', {
+        width: size[0],
+        height: size[1],
+        deviceScaleFactor: 2,
+        mobile: size[0] < 600,
+      });
+      await go(path);
+      await sleep(600);
+      console.log('shot', await shot(name));
+    }
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   // --- manager: list, search, select vs open, delete + undo ---
   await go('manager.html');
   const initial = await text();
@@ -194,7 +218,7 @@ async function main() {
   await sleep(400);
 
   const pagesBefore = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').length;
-  await clickSelector('.row:not(.folder) input.check', 0);
+  await clickSelector('.item input[type=checkbox]', 0);
   await sleep(500);
   const selected = await text();
   const pagesAfter = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').length;
@@ -213,7 +237,7 @@ async function main() {
   const managerShot = await shot('manager');
 
   // --- open a bookmark in a new tab ---
-  await clickSelector('button.open', 0);
+  await clickSelector('button.row', 0);
   await sleep(900);
   const afterOpen = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').map((t) => t.url);
   record('open button creates a tab', afterOpen.some((u) => u.includes('svelte.dev')), afterOpen.join(' , ').slice(0, 90));
@@ -225,7 +249,7 @@ async function main() {
     <DL><p><DT><A HREF="https://deno.land/" ADD_DATE="1700000000">Deno</A></DL><p>
     <DT><A HREF="https://example.com/" ADD_DATE="1700000100">Example</A>
   </DL><p>`;
-  await setField('.paste', HTML);
+  await setField('.paste-input', HTML);
   await sleep(800);
   const previewText = await text();
   record('import previews parsed rows', previewText.includes('共 2 条书签') && previewText.includes('Deno'), previewText.slice(0, 90));
@@ -236,7 +260,7 @@ async function main() {
   const cancelled = await text();
   record('cancel writes nothing', cancelled.includes('已取消，未写入任何书签'));
 
-  await setField('.paste', HTML);
+  await setField('.paste-input', HTML);
   await sleep(800);
   await clickButton('导入选中的 2 条');
   const imported = await waitFor('document.body.innerText.includes("已导入 2 条书签")', 8000);

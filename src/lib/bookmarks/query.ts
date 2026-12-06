@@ -70,3 +70,21 @@ export function domainOf(url: string | undefined): string {
     return url;
   }
 }
+export interface PathBookmark {
+  node: SnapshotNode;
+  /** Folder trail, e.g. "书签栏 / Dev". Empty for top-level bookmarks. */
+  path: string;
+}
+
+/** Every bookmark with its folder trail, depth-first — the manager's list model. */
+export function collectBookmarks(nodes: SnapshotNode[], trail: string[] = [], out: PathBookmark[] = []): PathBookmark[] {
+  for (const node of nodes) {
+    if (node.url) {
+      out.push({ node, path: trail.join(' / ') });
+      continue;
+    }
+    const nextTrail = node.title ? [...trail, node.title] : trail;
+    collectBookmarks(node.children ?? [], nextTrail, out);
+  }
+  return out;
+}

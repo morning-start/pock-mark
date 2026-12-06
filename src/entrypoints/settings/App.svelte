@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { fade } from 'svelte/transition';
   import type { BookmarkReply } from '../../lib/bookmarks/messages';
   import type { SyncRunReply } from '../../lib/sync/messages';
   import { ALLOWED_INTERVALS, DEFAULT_SETTINGS, type SyncSettings } from '../../lib/sync/settings';
@@ -43,13 +44,6 @@
     agentModel = agent[AGENT_KEY]?.model ?? '';
   });
 
-  async function saveAgent(): Promise<void> {
-    await browser.storage.local.set({
-      [AGENT_KEY]: { baseUrl: agentBaseUrl.trim(), apiKey: agentApiKey.trim(), model: agentModel.trim() },
-    });
-    agentStatus = i18n.t('settings.agent.saved');
-  }
-
   async function send<T>(request: unknown): Promise<T> {
     const reply = (await browser.runtime.sendMessage(request)) as BookmarkReply<T> | undefined;
     if (!reply) throw new Error(i18n.t('settings.error.background'));
@@ -57,7 +51,6 @@
     return reply.data;
   }
 
-  /** Background returns "CODE: detail"; show the catalogue sentence instead of the code. */
   function explain(raw: string): string {
     if (isMessageKey(raw)) return i18n.t(raw);
     const code = raw.split(':')[0]?.trim() as SyncErrorCode;
@@ -69,15 +62,16 @@
     return { url, username, password, intervalMinutes };
   }
 
-  /**
-   * Host access is requested per origin from a click, never declared for all
-   * sites in the manifest (AGENTS.md §4). Calling request() directly keeps the
-   * user-gesture window that Chrome requires.
-   */
   async function ensureHostPermission(target: string): Promise<void> {
     const origin = `${new URL(target).origin}/*`;
     const granted = await browser.permissions.request({ origins: [origin] });
     if (!granted) throw new Error(i18n.t('settings.error.permission', { origin }));
+  }
+
+  function intervalLabel(minutes: number): string {
+    if (minutes === 0) return i18n.t('settings.interval.off');
+    if (minutes < 60) return i18n.t('settings.interval.minutes', { minutes });
+    return i18n.t('settings.interval.hours', { hours: minutes / 60 });
   }
 
   async function run(kind: 'save' | 'test' | 'sync'): Promise<void> {
@@ -135,99 +129,121 @@
       busy = null;
     }
   }
+
+  async function saveAgent(): Promise<void> {
+    await browser.storage.local.set({
+      [AGENT_KEY]: { baseUrl: agentBaseUrl.trim(), apiKey: agentApiKey.trim(), model: agentModel.trim() },
+    });
+    agentStatus = i18n.t('settings.agent.saved');
+    setTimeout(() => (agentStatus = null), 2400);
+  }
 </script>
 
-<main>
-  <header>
-    <h1>{i18n.t('settings.title')}</h1>
-    <a class="link" href="/manager.html">{i18n.t('settings.backToManager')}</a>
+<div class="page">
+  <header class="head">
+    <div>
+      <h1>{i18n.t('settings.title')}</h1>
+      <p class="sub">{i18n.t('settings.subtitle')}</p>
+    </div>
+    <a class="back" href="/manager.html">{i18n.t('settings.backToManager')}</a>
   </header>
 
-  <form onsubmit={(event) => { event.preventDefault(); void run('save'); }}>
-    <label>
-      {i18n.t('settings.url')}
-      <input type="url" bind:value={url} placeholder="https://dav.jianguoyun.com/dav/pockmark/" required />
-    </label>
-    <div class="row">
-      <label>
-        {i18n.t('settings.username')}
-        <input type="text" bind:value={username} autocomplete="username" />
-      </label>
-      <label>
-        {i18n.t('settings.password')}
-        <input type="password" bind:value={password} autocomplete="current-password" />
-      </label>
+  <section class="card">
+    <h2>{i18n.t('settings.section.sync')}</h2>
+
+    <div class="field">
+      <label for="dav-url">{i18n.t('settings.url')}</label>
+      <input id="dav-url" type="url" bind:value={url} placeholder="https://dav.jianguoyun.com/dav/pockmark/" />
     </div>
-    <label>
-      {i18n.t('settings.interval')}
-      <select bind:value={intervalMinutes}>
+
+    <div class="grid2">
+      <div class="field">
+        <label for="dav-user">{i18n.t('settings.username')}</label>
+        <input id="dav-user" type="text" bind:value={username} autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="dav-pass">{i18n.t('settings.password')}</label>
+        <input id="dav-pass" type="password" bind:value={password} autocomplete="current-password" />
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">{i18n.t('settings.interval')}</span>
+      <div class="segmented" role="group">
         {#each ALLOWED_INTERVALS as minutes (minutes)}
-          <option value={minutes}>
-            {minutes === 0 ? i18n.t('settings.interval.off') : i18n.t('settings.interval.every', { minutes })}
-          </option>
+          <button
+            type="button"
+            class:active={intervalMinutes === minutes}
+            aria-pressed={intervalMinutes === minutes}
+            onclick={() => (intervalMinutes = minutes)}
+          >
+            {intervalLabel(minutes)}
+          </button>
         {/each}
-      </select>
-    </label>
+      </div>
+    </div>
 
     <div class="actions">
-      <button type="submit" class="primary" disabled={busy !== null}>
+      <button type="button" class="primary" onclick={() => run('save')} disabled={busy !== null}>
         {busy === 'save' ? i18n.t('settings.action.saving') : i18n.t('settings.action.save')}
       </button>
-      <button type="button" onclick={() => run('test')} disabled={busy !== null}>
-        {i18n.t('settings.action.test')}
-      </button>
+      <button type="button" onclick={() => run('test')} disabled={busy !== null}>{i18n.t('settings.action.test')}</button>
       <button type="button" onclick={() => run('sync')} disabled={busy !== null}>
         {busy === 'sync' ? i18n.t('settings.action.syncing') : i18n.t('settings.action.sync')}
       </button>
-    </div>
-  </form>
-
-  {#if error}
-    <p class="error" role="alert">{error}</p>
-  {/if}
-  {#if status}
-    <p class="ok" role="status">{status}</p>
-  {/if}
-
-  {#if outcome?.action === 'conflict'}
-    <section class="conflict" role="alert">
-      <h2>{i18n.t('settings.conflict.title')}</h2>
-      <p>{i18n.t('settings.conflict.body', { local: outcome.localChanges.length, remote: outcome.remoteChanges.length })}</p>
-      <div class="actions">
-        <button type="button" onclick={() => resolve('local')} disabled={busy !== null}>
-          {i18n.t('settings.conflict.keepLocal')}
-        </button>
-        <button type="button" onclick={() => resolve('remote')} disabled={busy !== null}>
-          {i18n.t('settings.conflict.keepRemote')}
-        </button>
-      </div>
-    </section>
-  {/if}
-
-  <section class="agent">
-    <h2>{i18n.t('settings.agent.title')}</h2>
-    <div class="grid">
-      <label>
-        {i18n.t('settings.agent.baseUrl')}
-        <input type="url" bind:value={agentBaseUrl} placeholder="https://api.deepseek.com/v1" />
-      </label>
-      <label>
-        {i18n.t('settings.agent.apiKey')}
-        <input type="password" bind:value={agentApiKey} autocomplete="off" />
-      </label>
-      <label>
-        {i18n.t('settings.agent.model')}
-        <input type="text" bind:value={agentModel} placeholder="deepseek-chat" />
-      </label>
-    </div>
-    <div class="actions">
-      <button type="button" onclick={saveAgent}>{i18n.t('common.save')}</button>
-      {#if agentStatus}
-        <span class="ok">{agentStatus}</span>
+      {#if status}
+        <span class="chip ok" transition:fade={{ duration: 140 }} role="status">{status}</span>
       {/if}
     </div>
-    <p class="note">{i18n.t('settings.agent.note')}</p>
+
+    {#if error}
+      <p class="chip bad" role="alert" transition:fade={{ duration: 140 }}>{error}</p>
+    {/if}
+
+    {#if outcome?.action === 'conflict'}
+      <div class="conflict" role="alert" transition:fade={{ duration: 160 }}>
+        <strong>{i18n.t('settings.conflict.title')}</strong>
+        <p>{i18n.t('settings.conflict.body', { local: outcome.localChanges.length, remote: outcome.remoteChanges.length })}</p>
+        <div class="actions">
+          <button type="button" onclick={() => resolve('local')} disabled={busy !== null}>
+            {i18n.t('settings.conflict.keepLocal')}
+          </button>
+          <button type="button" onclick={() => resolve('remote')} disabled={busy !== null}>
+            {i18n.t('settings.conflict.keepRemote')}
+          </button>
+        </div>
+      </div>
+    {/if}
+
+    <p class="note">{i18n.t('settings.note')}</p>
   </section>
 
-  <p class="note">{i18n.t('settings.note')}</p>
-</main>
+  <section class="card">
+    <h2>{i18n.t('settings.agent.title')}</h2>
+
+    <div class="field">
+      <label for="ai-url">{i18n.t('settings.agent.baseUrl')}</label>
+      <input id="ai-url" type="url" bind:value={agentBaseUrl} placeholder="https://api.deepseek.com/v1" />
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label for="ai-key">{i18n.t('settings.agent.apiKey')}</label>
+        <input id="ai-key" type="password" bind:value={agentApiKey} autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="ai-model">{i18n.t('settings.agent.model')}</label>
+        <input id="ai-model" type="text" bind:value={agentModel} placeholder="deepseek-chat" />
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" onclick={saveAgent}>{i18n.t('common.save')}</button>
+      {#if agentStatus}
+        <span class="chip ok" transition:fade={{ duration: 140 }} role="status">{agentStatus}</span>
+      {/if}
+    </div>
+
+    <p class="note">{i18n.t('settings.agent.note')}</p>
+  </section>
+</div>

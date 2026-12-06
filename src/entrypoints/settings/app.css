@@ -1,95 +1,108 @@
-:root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --surface-2: #f4f5f7;
-  --fg: #1a1a1a;
-  --muted: #6b7280;
-  --border: #e5e7eb;
-  --accent: #2563eb;
-  --warn-bg: #fef3c7;
-  --warn-fg: #92400e;
-  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans SC', sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--fg);
-  background: var(--bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1c1e;
-    --surface-2: #242529;
-    --fg: #ededed;
-    --muted: #9ca3af;
-    --border: #2f3136;
-    --accent: #60a5fa;
-    --warn-bg: #3f2d0b;
-    --warn-fg: #fbbf24;
-  }
-}
-
-body { margin: 0; }
-
-main {
+.page {
   max-width: 720px;
   margin: 0 auto;
-  padding: 20px 20px 60px;
+  padding: 28px 22px 80px;
+  display: grid;
+  gap: 18px;
 }
 
-header {
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+h1 { font-size: 22px; letter-spacing: -0.02em; }
+
+.sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+
+.back { color: var(--muted); font-size: 12px; white-space: nowrap; margin-top: 6px; }
+.back:hover { color: var(--accent); text-decoration: none; }
+
+.card {
+  padding: 18px;
+  display: grid;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+.card h2 { font-size: 14px; letter-spacing: 0; }
+
+.field { display: grid; gap: 6px; }
+
+.field label, .field .label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.field input { width: 100%; height: 36px; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  width: fit-content;
+}
+
+.segmented button {
+  border: 0;
+  background: none;
+  padding: 5px 12px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+.segmented button:hover { color: var(--fg); background: var(--surface-3); }
+
+.segmented button.active {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 500;
+  box-shadow: var(--shadow-1);
+}
+
+.actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-h1 { margin: 0; font-size: 16px; font-weight: 600; }
-h2 { margin: 0 0 6px; font-size: 14px; }
-
-.link { color: var(--accent); text-decoration: none; font-size: 13px; }
-
-form { display: grid; gap: 14px; padding: 18px 0; }
-
-label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
-
-input, select {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
   background: var(--surface-2);
-  color: var(--fg);
-  font: inherit;
+  color: var(--muted);
 }
 
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-
-.actions { display: flex; gap: 10px; flex-wrap: wrap; }
-
-button {
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button:disabled { opacity: 0.5; cursor: default; }
-
-.error { color: #dc2626; padding: 6px 0; }
-.ok { color: #047857; padding: 6px 0; }
+.chip.ok { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); color: var(--ok); }
+.chip.bad { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger); }
 
 .conflict {
-  margin-top: 16px;
   padding: 14px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--warn-bg);
   color: var(--warn-fg);
+  display: grid;
+  gap: 10px;
 }
 
-.conflict p { margin: 0 0 12px; font-size: 13px; }
+.conflict p { margin: 0; font-size: 12.5px; }
 
-.note { margin-top: 24px; color: var(--muted); font-size: 12px; }
+.note { margin: 0; color: var(--muted); font-size: 11.5px; }
+
+@media (max-width: 640px) {
+  .grid2 { grid-template-columns: 1fr; }
+}

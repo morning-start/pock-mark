@@ -60,11 +60,14 @@
 <style>
   .rows { list-style: none; margin: 0; padding: 0; }
   .row {
-    display: flex; align-items: center; gap: 8px; min-height: 36px;
-    padding-left: calc(var(--depth) * 18px);
+    display: flex; align-items: center; gap: 8px; min-height: 38px;
+    padding-left: calc(10px + var(--depth) * 18px);
     border-bottom: 1px solid var(--border);
+    transition: background var(--fast) var(--ease);
   }
-  .row.folder { background: var(--surface-2); font-weight: 600; }
+
+  .row:hover { background: var(--surface-2); }
+  .row.folder { background: color-mix(in srgb, var(--surface-2) 70%, var(--surface)); font-weight: 600; font-size: 12.5px; color: var(--fg-soft); }
   .check { margin-left: 4px; flex: none; }
   .title {
     flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;

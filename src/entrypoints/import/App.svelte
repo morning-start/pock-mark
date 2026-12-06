@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { fade, fly } from 'svelte/transition';
   import ImportTree from '../../components/ImportTree.svelte';
   import type { BookmarkReply, SnapshotReply } from '../../lib/bookmarks/messages';
   import type { Snapshot, SnapshotNode } from '../../lib/bookmarks/types';
@@ -24,6 +25,8 @@
   let message = $state<string | null>(null);
   let error = $state<string | null>(null);
   let importing = $state(false);
+  let dragging = $state(false);
+  let fileInput = $state<HTMLInputElement | null>(null);
 
   const rows = $derived(flattenDraft(draft));
   const stats = $derived(selectionStats(draft));
@@ -56,7 +59,7 @@
   function collectFolders(nodes: SnapshotNode[], depth = 0, out: FolderOption[] = []): FolderOption[] {
     for (const node of nodes) {
       if (node.url) continue;
-      out.push({ id: node.id, label: `${'　'.repeat(depth)}${node.title || i18n.t('manager.unnamedFolder')}` });
+      out.push({ id: node.id, label: `${'\u3000'.repeat(depth)}${node.title || i18n.t('manager.unnamedFolder')}` });
       collectFolders(node.children ?? [], depth + 1, out);
     }
     return out;
@@ -84,6 +87,14 @@
   async function onFile(event: Event): Promise<void> {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
+    if (!file) return;
+    load(await file.text(), file.name);
+  }
+
+  async function onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    dragging = false;
+    const file = event.dataTransfer?.files?.[0];
     if (!file) return;
     load(await file.text(), file.name);
   }
@@ -125,73 +136,98 @@
   }
 </script>
 
-<main>
-  <header>
-    <h1>{i18n.t('import.title')}</h1>
-    <a class="link" href="/manager.html">{i18n.t('import.openManager')}</a>
+<div class="page">
+  <header class="head">
+    <div class="head-text">
+      <a class="back" href="/manager.html">← {i18n.t('import.back')}</a>
+      <h1>{i18n.t('import.title')}</h1>
+      <p class="sub">{i18n.t('import.subtitle')}</p>
+    </div>
   </header>
 
-  <section class="picker">
-    <label class="file">
-      <span>{i18n.t('import.file.label')}</span>
-      <input type="file" accept=".html,.htm,text/html" onchange={onFile} />
-    </label>
-    <textarea
-      class="paste"
-      rows="4"
-      placeholder={i18n.t('import.paste.placeholder')}
-      onchange={(event) => {
-        const value = (event.currentTarget as HTMLTextAreaElement).value;
-        if (value.trim()) load(value, i18n.t('import.pasted'));
-      }}
-    ></textarea>
-  </section>
-
   {#if error}
-    <p class="error" role="alert">{error}</p>
+    <p class="alert error" role="alert" transition:fade={{ duration: 140 }}>{error}</p>
   {/if}
   {#if message}
-    <p class="ok" role="status">{message}</p>
+    <p class="alert ok" role="status" transition:fade={{ duration: 140 }}>{message}</p>
   {/if}
 
-  {#if draft.length > 0}
-    <section class="summary">
-      <span>{fileName}</span>
-      <span>{i18n.t('import.summary', { total: stats.total, selected: stats.selected })}</span>
-      {#if summary.total > 0}
-        <span class="warn">
-          {i18n.t('import.conflicts', {
-            total: summary.total,
-            same: summary.sameFolder,
-            other: summary.otherFolder,
-            title: summary.titleDiffers,
-          })}
-        </span>
-      {/if}
+  {#if draft.length === 0}
+    <div
+      class="drop"
+      role="region"
+      aria-label={i18n.t('import.dropHint')}
+      class:dragging
+      ondragover={(event) => { event.preventDefault(); dragging = true; }}
+      ondragleave={() => (dragging = false)}
+      ondrop={onDrop}
+    >
+      <div class="drop-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M12 16V5m0 0L8 9m4-4 4 4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15" stroke-linecap="round" />
+        </svg>
+      </div>
+      <p class="drop-hint">{i18n.t('import.dropHint')}</p>
+      <button type="button" class="primary" onclick={() => fileInput?.click()}>{i18n.t('import.chooseFile')}</button>
+      <input bind:this={fileInput} type="file" accept=".html,.htm,text/html" onchange={onFile} hidden />
+
+      <label class="paste">
+        <span>{i18n.t('import.pasteLabel')}</span>
+        <textarea
+          class="paste-input"
+          rows="5"
+          placeholder="<DL><DT><A HREF=…>Title</A></DL>"
+          oninput={(event) => {
+            const value = (event.currentTarget as HTMLTextAreaElement).value;
+            if (value.trim().startsWith('<')) load(value, i18n.t('import.pasted'));
+          }}
+        ></textarea>
+      </label>
+    </div>
+  {:else}
+    <section class="summary" in:fly={{ y: -6, duration: 180 }}>
+      <div class="chips">
+        <span class="chip strong">{fileName}</span>
+        <span class="chip">{i18n.t('import.summary', { total: stats.total, selected: stats.selected })}</span>
+        {#if summary.total > 0}
+          <span class="chip warn">
+            {i18n.t('import.conflicts', {
+              total: summary.total,
+              same: summary.sameFolder,
+              other: summary.otherFolder,
+              title: summary.titleDiffers,
+            })}
+          </span>
+        {/if}
+      </div>
+
+      <div class="options">
+        <label class="switch">
+          <input type="checkbox" bind:checked={preserve} />
+          {i18n.t('import.preserveStructure')}
+        </label>
+        <label class="target">
+          {i18n.t('import.target')}
+          <select bind:value={targetFolderId}>
+            {#each folders as folder (folder.id)}
+              <option value={folder.id}>{folder.label}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
     </section>
 
-    <section class="options">
-      <label>
-        <input type="checkbox" bind:checked={preserve} />
-        {i18n.t('import.preserveStructure')}
-      </label>
-      <label>
-        {i18n.t('import.target')}
-        <select bind:value={targetFolderId}>
-          {#each folders as folder (folder.id)}
-            <option value={folder.id}>{folder.label}</option>
-          {/each}
-        </select>
-      </label>
+    <section class="tree">
+      <ImportTree {rows} {conflicts} ontoggle={toggle} />
     </section>
-
-    <ImportTree {rows} {conflicts} ontoggle={toggle} />
 
     <footer class="actions">
+      <span class="count">{stats.selected} / {stats.total}</span>
+      <button type="button" class="ghost" onclick={cancel}>{i18n.t('common.cancel')}</button>
       <button type="button" class="primary" onclick={runImport} disabled={importing || stats.selected === 0}>
         {importing ? i18n.t('import.action.importing') : i18n.t('import.action.import', { count: stats.selected })}
       </button>
-      <button type="button" class="ghost" onclick={cancel}>{i18n.t('common.cancel')}</button>
     </footer>
   {/if}
-</main>
+</div>

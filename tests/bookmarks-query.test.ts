@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotNode } from '../src/lib/bookmarks/types';
 import {
+  collectBookmarks,
   countBookmarks,
   domainOf,
   filterTree,
@@ -95,5 +96,21 @@ describe('domainOf', () => {
   it('returns the raw value for a non-url', () => {
     expect(domainOf('not a url')).toBe('not a url');
     expect(domainOf(undefined)).toBe('');
+  });
+});
+describe('collectBookmarks', () => {
+  it('returns every bookmark with its folder trail', () => {
+    const items = collectBookmarks(TREE);
+    expect(items.map((i) => i.node.id)).toEqual(['svelte', 'wxt', 'ts', 'misc']);
+    expect(items.map((i) => i.path)).toEqual([
+      'Bookmarks bar',
+      'Bookmarks bar / Dev',
+      'Bookmarks bar / Dev',
+      'Other bookmarks',
+    ]);
+  });
+
+  it('finds nothing in an empty tree', () => {
+    expect(collectBookmarks([])).toEqual([]);
   });
 });

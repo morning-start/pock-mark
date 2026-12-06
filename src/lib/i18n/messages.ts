@@ -30,6 +30,11 @@ export const zhCN = {
   'manager.unnamedFolder': '未命名文件夹',
 
   'import.title': '导入书签',
+  'import.subtitle': '从别的浏览器搬家。先看清楚，再决定写哪些。',
+  'import.back': '返回管理器',
+  'import.chooseFile': '选择文件',
+  'import.dropHint': '把导出的 bookmarks.html 拖到这里，或粘贴下面的内容',
+  'import.pasteLabel': '粘贴 HTML',
   'import.openManager': '打开管理器',
   'import.file.label': '选择导出的书签文件（bookmarks.html）',
   'import.paste.placeholder': '或者直接把书签 HTML 粘贴到这里',
@@ -60,6 +65,10 @@ export const zhCN = {
   'settings.interval': '自动同步',
   'settings.interval.off': '关闭',
   'settings.interval.every': '每 {minutes} 分钟',
+  'settings.interval.minutes': '{minutes} 分',
+  'settings.interval.hours': '{hours} 小时',
+  'settings.section.sync': '同步',
+  'settings.subtitle': '把书签同步到你自己的 WebDAV，或者让 AI 帮忙整理。',
   'settings.action.save': '保存',
   'settings.action.saving': '保存中…',
   'settings.action.test': '连接测试',
@@ -84,6 +93,8 @@ export const zhCN = {
   'settings.error.notConfigured': '尚未配置 WebDAV 地址',
   'settings.error.invalidConfig': '配置无效',
 
+  'manager.all': '全部书签',
+  'manager.folders': '文件夹',
   'manager.suggest': '整理建议',
   'manager.suggest.busy': '正在请求建议…',
 
@@ -137,6 +148,11 @@ export const en: Dictionary = {
   'manager.unnamedFolder': 'Untitled folder',
 
   'import.title': 'Import bookmarks',
+  'import.subtitle': 'Move in from another browser. Review first, write only what you pick.',
+  'import.back': 'Back to manager',
+  'import.chooseFile': 'Choose file',
+  'import.dropHint': 'Drop an exported bookmarks.html here, or paste it below',
+  'import.pasteLabel': 'Paste HTML',
   'import.openManager': 'Open manager',
   'import.file.label': 'Choose an exported bookmarks file (bookmarks.html)',
   'import.paste.placeholder': 'Or paste the bookmarks HTML here',
@@ -167,6 +183,10 @@ export const en: Dictionary = {
   'settings.interval': 'Automatic sync',
   'settings.interval.off': 'Off',
   'settings.interval.every': 'Every {minutes} minutes',
+  'settings.interval.minutes': '{minutes} min',
+  'settings.interval.hours': '{hours} h',
+  'settings.section.sync': 'Sync',
+  'settings.subtitle': 'Sync bookmarks to your own WebDAV, or let a model tidy them up.',
   'settings.action.save': 'Save',
   'settings.action.saving': 'Saving…',
   'settings.action.test': 'Test connection',
@@ -191,6 +211,8 @@ export const en: Dictionary = {
   'settings.error.notConfigured': 'No WebDAV URL configured yet',
   'settings.error.invalidConfig': 'The configuration is not valid',
 
+  'manager.all': 'All bookmarks',
+  'manager.folders': 'FOLDERS',
   'manager.suggest': 'Suggest tidy-up',
   'manager.suggest.busy': 'Asking the model…',
 
