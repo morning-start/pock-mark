@@ -180,6 +180,43 @@ async function main() {
     return file;
   };
 
+  const conflictMode = arg('conflict', 'no') !== 'no';
+
+  if (conflictMode) {
+    await go('manager.html'); // chrome.* 只在扩展页面里可用
+    // 造一次真实分歧：先推一次建立基线，本地加一条，再把远端快照改掉，然后同步。
+    const setup = await evaluate(`(async () => {
+      await chrome.storage.local.set({ syncConfig: { url: 'http://127.0.0.1:8765/dav/', username: '', password: '', intervalMinutes: 0 } });
+      const first = await chrome.runtime.sendMessage({ type: 'sync:run' });
+      const snap = await (await fetch('http://127.0.0.1:8765/dav/snapshot.json')).json();
+      const bar = snap.roots.find((r) => r.id === '1') || snap.roots[0];
+      const created = await chrome.runtime.sendMessage({
+        type: 'bookmarks:apply',
+        changes: [{ kind: 'create', tempId: 'local-1', parentId: String(bar.id), title: 'Local only', url: 'https://local.test/' }],
+        label: 'test',
+      });
+      const remote = JSON.parse(JSON.stringify(snap));
+      const remoteBar = remote.roots.find((r) => r.id === bar.id) || remote.roots[0];
+      remoteBar.children = remoteBar.children.concat([{ id: 'remote-1', parentId: String(remoteBar.id), title: 'Remote only', url: 'https://remote.test/', addDate: 1700000000 }]);
+      await fetch('http://127.0.0.1:8765/dav/snapshot.json', { method: 'PUT', body: JSON.stringify(remote) });
+      return JSON.stringify({ first: first?.data?.outcome?.action, created: created?.ok, err: first?.error || created?.error || null });
+    })()`);
+    console.log('setup:', setup);
+
+    await go('settings.html');
+    await clickButton('立即同步');
+    const conflictShown = await waitFor('document.body.innerText.includes("本地与远端都改过")', 12000);
+    record('sync reports a conflict', conflictShown, String(await text()).slice(-120));
+    const opened = await clickButton('先看看差在哪');
+    const details = opened && (await waitFor('document.querySelector(".conflict-diff") !== null', 5000));
+    record('conflict details expand', Boolean(details));
+    console.log('details:', String(await text()).slice(-260));
+    console.log('shot', await shot('conflict'));
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   const shotsOnly = arg('shots', 'no') !== 'no';
 
   if (shotsOnly) {
@@ -281,6 +318,24 @@ async function main() {
   })()`);
   const dragged = await waitFor('document.body.innerText.includes("已把")', 8000);
   record('drag moves the bookmark', dragged, String(dragResult));
+
+  // --- the same drop works from the grid view ---
+  await clickButton('导航模式');
+  await waitFor('document.querySelector(".card") !== null', 5000);
+  const gridDrag = await evaluate(`(() => {
+    const card = document.querySelector('.card');
+    const target = Array.from(document.querySelectorAll('.node')).find((n) => n.textContent.includes('其他书签'));
+    if (!card || !target) return 'missing';
+    const dataTransfer = new DataTransfer();
+    card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+    target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+    return card.textContent.slice(0, 20);
+  })()`);
+  const gridMoved = await waitFor('document.body.innerText.includes("已把")', 8000);
+  record('grid card drops onto a folder', gridMoved, String(gridDrag));
+  await clickButton('列表模式');
+  await sleep(400);
 
   // --- right click opens the context menu, Esc closes it ---
   const rowRect = await evaluate(`(() => {
