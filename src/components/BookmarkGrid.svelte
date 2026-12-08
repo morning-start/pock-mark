@@ -10,9 +10,12 @@
     selected: ReadonlySet<string>;
     onopen: (node: SnapshotNode) => void;
     ontoggle: (node: SnapshotNode) => void;
+    ondragstart?: (node: SnapshotNode) => void;
+    ondragend?: () => void;
+    onmenu?: (node: SnapshotNode, event: MouseEvent) => void;
   }
 
-  let { items, selected, onopen, ontoggle }: Props = $props();
+  let { items, selected, onopen, ontoggle, ondragstart, ondragend, onmenu }: Props = $props();
 
   /** Group by the bookmark's own folder so the grid reads like the reference. */
   const groups = $derived.by(() => {
@@ -47,7 +50,21 @@
         </header>
         <ul>
           {#each group.items as item (item.node.id)}
-            <li class="card" class:selected={selected.has(item.node.id)}>
+            <li
+              class="card"
+              class:selected={selected.has(item.node.id)}
+              draggable="true"
+              ondragstart={(event) => {
+                event.dataTransfer?.setData('text/plain', item.node.id);
+                if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                ondragstart?.(item.node);
+              }}
+              ondragend={() => ondragend?.()}
+              oncontextmenu={(event) => {
+                event.preventDefault();
+                onmenu?.(item.node, event);
+              }}
+            >
               <span class="check">
                 <input
                   type="checkbox"

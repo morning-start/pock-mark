@@ -5,6 +5,7 @@
   import type { SyncRunReply } from '../../lib/sync/messages';
   import { ALLOWED_INTERVALS, DEFAULT_SETTINGS, type SyncSettings } from '../../lib/sync/settings';
   import { SYNC_ERROR_CODES, type SyncErrorCode } from '../../lib/sync/error-codes';
+  import { describeChanges } from '../../lib/sync/describe';
   import { isMessageKey } from '../../lib/i18n/messages';
   import type { SyncOutcome } from '../../lib/sync/sync';
   import { i18n } from '../../stores/locale.svelte';
@@ -26,6 +27,7 @@
   let agentModel = $state('');
   let agentStatus = $state<string | null>(null);
   let group = $state<'sync' | 'agent'>('sync');
+  let showDetails = $state(false);
 
   onMount(async () => {
     await i18n.init();
@@ -241,7 +243,49 @@
           <button type="button" onclick={() => resolve('remote')} disabled={busy !== null}>
             {i18n.t('settings.conflict.keepRemote')}
           </button>
+          <button type="button" class="ghost" onclick={() => (showDetails = !showDetails)}>
+            {showDetails ? i18n.t('settings.conflict.hideDetails') : i18n.t('settings.conflict.details')}
+          </button>
         </div>
+
+        {#if showDetails}
+          {@const local = describeChanges(outcome.localChanges)}
+          {@const remote = describeChanges(outcome.remoteChanges)}
+          <div class="conflict-diff">
+            <div class="diff-col">
+              <h4>{i18n.t('settings.conflict.local')} · {local.length}</h4>
+              {#if local.length === 0}
+                <p class="diff-empty">{i18n.t('settings.conflict.noChanges')}</p>
+              {:else}
+                <ul>
+                  {#each local as row, index (index)}
+                    <li data-kind={row.kind}>
+                      <span class="mark">{row.kind === 'create' ? '+' : row.kind === 'remove' ? '−' : row.kind === 'move' ? '→' : '~'}</span>
+                      <span class="kind">{row.kind === 'create' ? i18n.t('change.create') : row.kind === 'remove' ? i18n.t('change.remove') : row.kind === 'move' ? i18n.t('change.move') : i18n.t('change.update')}</span>
+                      <span class="what">{row.label}</span>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+            <div class="diff-col">
+              <h4>{i18n.t('settings.conflict.remote')} · {remote.length}</h4>
+              {#if remote.length === 0}
+                <p class="diff-empty">{i18n.t('settings.conflict.noChanges')}</p>
+              {:else}
+                <ul>
+                  {#each remote as row, index (index)}
+                    <li data-kind={row.kind}>
+                      <span class="mark">{row.kind === 'create' ? '+' : row.kind === 'remove' ? '−' : row.kind === 'move' ? '→' : '~'}</span>
+                      <span class="kind">{row.kind === 'create' ? i18n.t('change.create') : row.kind === 'remove' ? i18n.t('change.remove') : row.kind === 'move' ? i18n.t('change.move') : i18n.t('change.update')}</span>
+                      <span class="what">{row.label}</span>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+          </div>
+        {/if}
       </div>
     {/if}
 

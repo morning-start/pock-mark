@@ -47,6 +47,7 @@
   let draggingId = $state<string | null>(null);
   let dropFolderId = $state<string | null>(null);
   let menu = $state<{ x: number; y: number; node: SnapshotNode } | null>(null);
+  let menuSub = $state<'move' | null>(null);
   let newFolderName = $state('');
   let newFolderInput = $state<HTMLInputElement | null>(null);
 
@@ -244,6 +245,7 @@
   }
 
   function openMenu(node: SnapshotNode, event: MouseEvent): void {
+    menuSub = null;
     menu = {
       x: Math.min(event.clientX, window.innerWidth - 200),
       y: Math.min(event.clientY, window.innerHeight - 220),
@@ -255,6 +257,7 @@
     if (!menu) return;
     const { node } = menu;
     menu = null;
+    menuSub = null;
     if (action === 'open') open(node);
     if (action === 'newTab' && node.url) void browser.tabs.create({ url: node.url });
     if (action === 'select' && !bookmarks.isSelected(node.id)) bookmarks.toggle(node.id);
@@ -563,7 +566,18 @@
         {:else if bookmarks.loading && !bookmarks.snapshot}
           <p class="banner muted">{i18n.t('manager.loading')}</p>
         {:else if view === 'grid'}
-          <BookmarkGrid {items} selected={bookmarks.selected} onopen={open} ontoggle={(node) => bookmarks.toggle(node.id)} />
+          <BookmarkGrid
+            {items}
+            selected={bookmarks.selected}
+            onopen={open}
+            ontoggle={(node) => bookmarks.toggle(node.id)}
+            ondragstart={(node) => (draggingId = node.id)}
+            ondragend={() => {
+              draggingId = null;
+              dropFolderId = null;
+            }}
+            onmenu={openMenu}
+          />
         {:else}
           <BookmarkList
             {items}
@@ -590,11 +604,32 @@
           <button type="button" role="menuitem" onclick={() => menuAction('newTab')}>{i18n.t('menu.openNewTab')}</button>
           <button type="button" role="menuitem" onclick={() => menuAction('select')}>{i18n.t('menu.select')}</button>
           <button type="button" role="menuitem" onclick={() => menuAction('copy')}>{i18n.t('menu.copy')}</button>
+          <button type="button" role="menuitem" onclick={() => (menuSub = 'move')}>{i18n.t('menu.moveTo')}</button>
           <hr />
           <button type="button" role="menuitem" class="danger" onclick={() => menuAction('delete')}>
             {i18n.t('menu.delete')}
           </button>
         </div>
+        {#if menuSub === 'move'}
+          <div class="ctx ctx-sub" style="left: {menu.x + 184}px; top: {menu.y}px" role="menu" tabindex="-1" onmousedown={(event) => event.stopPropagation()}>
+            {#each folders.filter((folder) => folder.id !== menu?.node.parentId) as folder (folder.id)}
+              <button
+                type="button"
+                role="menuitem"
+                onclick={() => {
+                  const node = menu?.node;
+                  menu = null;
+                  menuSub = null;
+                  if (node) void moveBookmark(node, folder.id, folder.title);
+                }}
+              >
+                {folder.title || i18n.t('manager.unnamedFolder')}
+              </button>
+            {:else}
+              <p class="ctx-empty">{i18n.t('menu.noFolders')}</p>
+            {/each}
+          </div>
+        {/if}
       {/if}
 
       {#if bookmarks.lastAction && bookmarks.selected.size === 0}

@@ -300,6 +300,18 @@ async function main() {
   const menuClosed = await waitFor('document.querySelector(".ctx") === null', 4000);
   record('Escape closes the context menu', menuClosed);
 
+  // --- the context menu can open its move submenu ---
+  if (rowRect) {
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await page.call('Input.dispatchMouseEvent', { type, x: rowRect.x, y: rowRect.y, button: 'right', clickCount: 1 });
+    }
+  }
+  await waitFor('document.querySelector(".ctx") !== null', 4000);
+  const submenuClicked = await clickButton('移到文件夹…');
+  const submenuOpen = submenuClicked && (await waitFor('document.querySelector(".ctx-sub") !== null', 4000));
+  record('context menu opens the move submenu', Boolean(submenuOpen), submenuClicked ? '' : 'menu item not found');
+  await page.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+
   // --- import: paste, preview, cancel, import ---
   await go('import.html');
   const HTML = `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p>
