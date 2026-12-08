@@ -465,6 +465,16 @@
               onToggle={toggleSuggestion}
               onApply={applySuggestions}
               onCancel={cancelSuggestions}
+              onRegenerate={suggest}
+              onSelectAll={() => {
+                for (const item of preview?.items ?? []) selected.add(item.bookmarkId);
+              }}
+              onHighOnly={() => {
+                selected.clear();
+                for (const item of preview?.items ?? []) {
+                  if (item.confidence >= 0.7) selected.add(item.bookmarkId);
+                }
+              }}
             />
           </div>
         {/if}

@@ -41,6 +41,8 @@ export function buildPreview(snapshot: Snapshot, suggestions: Suggestion[]): Pre
   const items: PreviewItem[] = [];
   const changes: Change[] = [];
   const newFolders: string[] = [];
+  /** Folders this batch creates; a second bookmark into one is still "new folder". */
+  const createdHere = new Set<string>();
 
   // New folders hang off the first root (the bookmark bar) by default.
   const homeRoot = snapshot.roots[0]?.id ?? snapshot.rootId ?? '0';
@@ -62,7 +64,7 @@ export function buildPreview(snapshot: Snapshot, suggestions: Suggestion[]): Pre
       targetFolder: suggestion.folder.trim(),
       confidence: suggestion.confidence,
       reason: suggestion.reason,
-      action: sameFolder ? 'keep' : existing ? 'move' : 'new-folder',
+      action: sameFolder ? 'keep' : existing && !createdHere.has(existing) ? 'move' : 'new-folder',
     });
 
     if (sameFolder) continue;
@@ -83,6 +85,7 @@ export function buildPreview(snapshot: Snapshot, suggestions: Suggestion[]): Pre
         });
         position += 1;
         folders.set(targetKey, tempId);
+        createdHere.add(tempId);
       }
       parentId = tempId;
     }

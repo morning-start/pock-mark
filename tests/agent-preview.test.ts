@@ -67,6 +67,11 @@ describe('buildPreview', () => {
     expect(preview.changes).toEqual([]);
   });
 
+  it('marks the second bookmark into a brand-new folder as a new folder too', () => {
+    const preview = buildPreview(SNAPSHOT, [suggestion('a', 'Frontend'), suggestion('b', 'frontend')]);
+    expect(preview.items.map((item) => item.action)).toEqual(['new-folder', 'new-folder']);
+  });
+
   it('keeps the model confidence and reason for the person to judge', () => {
     const preview = buildPreview(SNAPSHOT, [{ id: 'a', folder: 'X', confidence: 0.42, reason: 'docs' }]);
     expect(preview.items[0]).toMatchObject({ confidence: 0.42, reason: 'docs' });

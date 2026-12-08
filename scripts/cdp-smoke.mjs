@@ -191,6 +191,7 @@ async function main() {
       ['grid', 'manager.html', [1180, 860]],
       ['dark', 'manager.html', [1180, 860]],
       ['popup', 'popup.html', [340, 560]],
+      ['suggest', 'manager.html', [1180, 860]],
     ]) {
       await page.call('Emulation.setDeviceMetricsOverride', {
         width: size[0],
@@ -207,6 +208,14 @@ async function main() {
       if (name === 'dark') {
         await clickSelector('.icon');
         await sleep(500);
+      }
+      if (name === 'suggest') {
+        await evaluate(`chrome.storage.local.set({ agentConfig: { baseUrl: 'http://127.0.0.1:8790/v1', apiKey: 'test', model: 'fake' } })`);
+        await go('manager.html');
+        await clickButton('整理建议');
+        await waitFor('document.querySelector(".review") !== null', 12000);
+        await sleep(400);
+        console.log('  suggest text:', String(await text()).slice(0, 260));
       }
       if (name === 'popup') {
         console.log('  popup before:', String(await text()).slice(0, 120));
