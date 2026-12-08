@@ -1,0 +1,374 @@
+<!doctype html>
+</html>
+<script>
+  // 置信度条：宽度来自数据，逐条写进 style（data-mock-attr 不支持 style）。
+  function paintConfidence() {
+    const rows = mock.get('suggestions') || [];
+    document.querySelectorAll('.sug').forEach((row, index) => {
+      const value = rows[index] ? rows[index].confidence : 0;
+      row.querySelector('.conf-bar i')?.style.setProperty('width', value + '%');
+      const level = rows[index]?.level;
+      row.querySelector('.conf')?.setAttribute('data-level', level || 'high');
+    });
+  }
+  if (typeof mock.on === 'function') mock.on(paintConfidence);
+  document.addEventListener('DOMContentLoaded', paintConfidence);
+  setTimeout(paintConfidence, 0);
+</script>
+</body>
+            <div class="review-head" data-mock-show="ui.sugView != 'applied'">
+              <div>
+                <h2 class="page-title" style="font-size:var(--text-xl)">模型给了 11 条建议，勾选后再落库</h2>
+                <p class="facts" data-mock-text="ui.facts"></p>
+              </div>
+              <div class="toolbar-actions">
+                <button class="btn btn-ghost" type="button" data-mock-set="suggestions[0].picked = true; suggestions[0].checked = 'checked'; suggestions[0].rowState = 'on'; suggestions[1].picked = true; suggestions[1].checked = 'checked'; suggestions[1].rowState = 'on'; suggestions[2].picked = true; suggestions[2].checked = 'checked'; suggestions[2].rowState = 'on'; suggestions[3].picked = true; suggestions[3].checked = 'checked'; suggestions[3].rowState = 'on'">全选</button>
+                <button class="btn btn-ghost" type="button" data-mock-set="suggestions[6].picked = false; suggestions[6].checked = ''; suggestions[6].rowState = 'idle'; suggestions[8].picked = false; suggestions[8].checked = ''; suggestions[8].rowState = 'idle'">只留高置信</button>
+              </div>
+            </div>
+
+            <div class="banner banner-warn" data-mock-show="ui.sugView == 'rejected'" style="margin:0 0 var(--space-3)">
+              <svg class="icon"><use href="icons.svg#ic-tabler-alert-triangle-outline"></use></svg>
+              <span>已忽略 1 条越权指令：模型返回了 <code style="font-family:var(--font-mono)">"apply": true</code>，写权限不在它手上，这个字段被剥离。</span>
+            </div>
+
+</html>
+<script>
+  // 置信度条：宽度来自数据，逐条写进 style（data-mock-attr 不支持 style）。
+  function paintConfidence() {
+    const rows = mock.get('suggestions') || [];
+    document.querySelectorAll('.sug').forEach((row, index) => {
+      const value = rows[index] ? rows[index].confidence : 0;
+      row.querySelector('.conf-bar i')?.style.setProperty('width', value + '%');
+      const level = rows[index]?.level;
+      row.querySelector('.conf')?.setAttribute('data-level', level || 'high');
+    });
+  }
+  if (typeof mock.on === 'function') mock.on(paintConfidence);
+  document.addEventListener('DOMContentLoaded', paintConfidence);
+  setTimeout(paintConfidence, 0);
+</script>
+</body>
+            <div class="empty" data-mock-show="ui.sugView == 'applied'">
+              <span class="empty-mark"><svg class="icon icon-lg"><use href="icons.svg#ic-tabler-circle-check-outline"></use></svg></span>
+              <span class="empty-title" data-mock-text="'已整理 ' + agent.applied + ' 条书签'"></span>
+              <p>新建了「图标」「同步」2 个文件夹，移动 7 条。整批可以在管理器里一次撤销。</p>
+              <div class="toolbar-actions">
+                <a class="btn" href="manager.html" data-mock-set="toast = '已撤销上一次整理'">回管理器撤销</a>
+                <a class="btn btn-primary" href="manager.html">继续整理下一批</a>
+              </div>
+            </div>
+</html>
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="review:待确认, rejected:有越权指令">
+<title>整理建议 · Pockmark</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="hit.css">
+<style>
+  /* 整理建议是一个"审阅台"：左边列出每条建议，右边是这次要写什么。
+     AGENTS.md 的硬约束：建议不落库，用户点应用才走 applyChanges。
+     两栏各自在内容区里滚，底部的应用按钮永远看得见。 */
+  .review {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .review-main { padding: var(--space-4) var(--space-4) var(--space-6); min-width: 0; overflow: auto; }
+
+  /* 头部：一句结论 + 三个事实，不做成三张统计卡 */
+  .review-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+    margin-bottom: var(--space-3);
+  }
+  .review-head h1 { font: 600 var(--text-xl)/1.3 var(--font-display); letter-spacing: -0.02em; }
+  .review-head .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+  .review-head .facts b { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* 建议行：勾选 · 标题 · 从哪到哪 · 置信度 */
+  .sug-list { display: grid; }
+  .sug {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+    border-left: 2px solid transparent;
+    transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  }
+  .sug:hover { background: var(--color-surface-2); }
+  .sug:has(.check:checked) { border-left-color: var(--color-primary); background: var(--color-primary-soft); }
+  .sug[data-action="keep"] .sug-title .name { color: var(--color-muted); }
+  .sug[data-action="keep"]:has(.check:checked) .sug-title .name { color: var(--color-text); }
+
+  /* 行首站点标：和列表、导入树同一个尺寸与字号 */
+  .sug .fav {
+    width: 18px; height: 18px;
+    display: grid; place-items: center;
+    flex: none;
+    border-radius: var(--radius-sm);
+    font: 700 var(--text-xs)/1 var(--font-display);
+    box-shadow: 0 0 0 3px transparent;
+  }
+  .sug .fav[data-tone="a"] { background: #e8f0fb; color: #2b5c96; }
+  .sug .fav[data-tone="b"] { background: var(--color-surface-3); color: var(--color-muted); }
+  .sug .fav[data-tone="c"] { background: #fbf0e4; color: #8a5a1e; }
+  .sug .fav[data-tone="d"] { background: #eaf5ec; color: #2f6a41; }
+  .sug .fav[data-tone="e"] { background: #f5ecf7; color: #6b3d78; }
+
+  .sug-body { min-width: 0; display: grid; gap: 3px; }
+  .sug-title { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  .sug-title .name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--text-md); color: var(--color-text);
+  }
+  .sug-move {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    min-width: 0;
+  }
+  .sug-move .from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sug-move .to { color: var(--color-primary-hover); font-weight: 500; flex: none; }
+  .sug-move .new { flex: none; }
+  .sug-move .arrow { color: var(--color-faint); flex: none; }
+
+  .sug-end { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+
+  /* 置信度：一条细进度条 + 数字，比一个百分号更能扫 */
+  .conf { display: flex; align-items: center; gap: var(--space-2); }
+  .conf-bar { width: 48px; height: 3px; border-radius: var(--radius-full); background: var(--color-surface-3); overflow: hidden; }
+  .conf-bar i { display: block; height: 100%; background: var(--color-primary); border-radius: inherit; }
+  .conf[data-level="low"] .conf-bar i { background: var(--color-warning); }
+  .conf-num { width: 32px; text-align: right; color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+  /* 右侧：这次会写入什么 */
+  .review-side {
+    border-left: 1px solid var(--color-line);
+    background: var(--color-surface-2);
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    overflow: auto;
+  }
+  .side-block { display: grid; gap: var(--space-2); }
+  .side-block h2 {
+    color: var(--color-muted);
+    font: 600 var(--text-sm)/1.4 var(--font-sans);
+    letter-spacing: .02em;
+  }
+  .diff { display: grid; gap: 1px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--color-line); background: var(--color-line); }
+  .diff-row {
+    display: flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-2);
+    background: var(--color-surface);
+    font-size: var(--text-sm);
+  }
+  .diff-row .mark { width: 14px; text-align: center; font-weight: 700; }
+  .diff-row[data-kind="add"] .mark { color: var(--color-success); }
+  .diff-row[data-kind="move"] .mark { color: var(--color-primary-hover); }
+  .diff-row code { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-muted); }
+  .diff-row .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
+
+  /* 守卫：说明建议方没有写权，这是产品承诺，放在按钮上方 */
+  .guard {
+    display: flex; gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+  .guard .icon { color: var(--color-success); margin-top: 2px; }
+
+  .review-side { padding-bottom: var(--space-5); }
+  .side-foot { margin-top: auto; display: grid; gap: var(--space-2); }
+  .side-foot .btn { width: 100%; min-height: 32px; }
+  .apply-note { text-align: center; color: var(--color-faint); font-size: var(--text-sm); }
+
+  /* ---- 状态 ---- */
+
+  @media (max-width: 1180px) {
+    .review { grid-template-columns: minmax(0, 1fr) 268px; }
+    .conf-bar { width: 32px; }
+  }
+</style>
+</head>
+<body>
+<div class="window">
+
+  <c-topbar active="manager" count="412 个书签" />
+
+  <div class="body">
+    <c-folder-tree />
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="toolbar-lead">
+          <a class="btn btn-ghost" href="manager.html" style="min-height:24px;padding:0 var(--space-2)">
+            <svg class="icon icon-sm" style="transform:rotate(180deg)"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+            书签栏
+          </a>
+          <h1 class="page-title" data-mock-show="ui.sugView != 'applied'">整理建议</h1>
+          <span class="meta-line" data-mock-show="ui.sugView != 'applied'"><span data-mock-text="agent.model"></span> · <span data-mock-text="agent.ranAt"></span></span>
+          <span class="tag tag-ok" data-mock-show="ui.sugView == 'applied'" data-mock-text="'已应用 ' + agent.applied + ' 条'"></span>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn btn-ghost" type="button" title="重新请求" aria-label="重新请求" data-mock-set="ui.sugView = 'review'">
+            <svg class="icon"><use href="icons.svg#ic-tabler-refresh-outline"></use></svg>
+          </button>
+          <a class="btn btn-ghost" href="settings.html">
+            <svg class="icon"><use href="icons.svg#ic-tabler-settings-outline"></use></svg>
+            模型设置
+          </a>
+        </div>
+      </div>
+
+      <div class="content" style="overflow:hidden;padding-bottom:0">
+        <div class="review">
+          <div class="review-main">
+            <div class="review-head" data-mock-show="ui.sugView != 'applied'">
+              <div>
+                <h2 class="page-title" style="font-size:var(--text-xl)">模型给了 11 条建议，勾选后再落库</h2>
+                <p class="facts" data-mock-text="ui.facts"></p>
+              </div>
+              <div class="toolbar-actions">
+                <button class="btn btn-ghost" type="button" data-mock-set="suggestions[0].picked = true; suggestions[1].picked = true; suggestions[2].picked = true; suggestions[3].picked = true; suggestions[4].picked = true; suggestions[5].picked = true; suggestions[6].picked = true; suggestions[7].picked = true; suggestions[8].picked = true; suggestions[9].picked = true; suggestions[10].picked = true; ui.pickedCount = 11">全选</button>
+                <button class="btn btn-ghost" type="button" data-mock-set="suggestions[6].picked = false; suggestions[8].picked = false; ui.pickedCount = 9">只留高置信</button>
+              </div>
+            </div>
+
+            <div class="banner banner-warn" data-mock-show="ui.sugView == 'rejected'" style="margin:0 0 var(--space-3)">
+              <svg class="icon"><use href="icons.svg#ic-tabler-alert-triangle-outline"></use></svg>
+              <span>已忽略 1 条越权指令：模型返回了 <code style="font-family:var(--font-mono)">"apply": true</code>，写权限不在它手上，这个字段被剥离。</span>
+            </div>
+
+            <ul class="sug-list" data-mock-each="s in suggestions" data-mock-show="ui.sugView == 'review' || ui.sugView == 'rejected'">
+              <template>
+                <li class="sug" data-status="{{s.rowState | idle}}">
+                  <input class="check" type="checkbox" data-mock-attr="checked: s.picked" aria-label="应用这条建议" data-mock-set="s.picked = !s.picked; s.rowState = s.picked ? 'on' : 'idle'">
+                  <div class="sug-body">
+                    <div class="sug-title"><span class="fav" data-tone="{{s.tone | b}}" data-mock-text="s.initial"></span><span class="name" data-mock-text="s.title"></span></div>
+                    <div class="sug-move"><span class="from" data-mock-text="s.from"></span><svg class="icon icon-sm arrow"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg><span class="to" data-mock-text="s.to"></span><span class="tag tag-neutral new" data-mock-show="s.action == 'move'">已存在</span><span class="tag new" data-mock-show="s.action == 'new-folder'">新建文件夹</span></div>
+                  </div>
+                  <div class="sug-end">
+                    <span class="conf" data-level="high"><span class="conf-bar"><i></i></span><span class="conf-num" data-mock-text="s.conf"></span></span>
+                  </div>
+                </li>
+              </template>
+            </ul>
+
+            <div class="empty" data-mock-show="ui.sugView == 'empty'">
+              <span class="empty-mark"><svg class="icon icon-lg"><use href="icons.svg#ic-tabler-circle-x-outline"></use></svg></span>
+              <span class="empty-title">模型没有给出可用的建议</span>
+              <p>返回的 40 条里没有一条通过校验（缺 <code style="font-family:var(--font-mono)">targetFolderId</code>）。整批被拒绝，一个书签都没有动。</p>
+              <div class="toolbar-actions">
+                <a class="btn" href="settings.html">检查模型设置</a>
+                <a class="btn btn-primary" href="suggest.html" data-mock-set="ui.sugView = 'review'">重新请求</a>
+              </div>
+            </div>
+
+            <div class="empty" data-mock-show="ui.sugView == 'applied'">
+              <span class="empty-mark"><svg class="icon icon-lg"><use href="icons.svg#ic-tabler-circle-check-outline"></use></svg></span>
+              <span class="empty-title" data-mock-text="'已整理 ' + agent.applied + ' 条书签'"></span>
+              <p>新建了「图标」「同步」2 个文件夹，移动 7 条。整批可以在管理器里一次撤销。</p>
+              <div class="toolbar-actions">
+                <a class="btn" href="manager.html" data-mock-set="toast = '已撤销上一次整理'">回管理器撤销</a>
+                <a class="btn btn-primary" href="manager.html">继续整理下一批</a>
+              </div>
+            </div>
+          </div>
+
+          <aside class="review-side" data-mock-show="ui.sugView != 'applied'">
+            <div class="side-block">
+              <h2>这次会写入什么</h2>
+              <div class="diff">
+                <div class="diff-row" data-kind="add" data-mock-show="suggestions[4].picked || suggestions[5].picked"><span class="mark">+</span><span class="what">新建文件夹</span><code>书签栏 / 图标</code></div>
+                <div class="diff-row" data-kind="add" data-mock-show="suggestions[7].picked"><span class="mark">+</span><span class="what">新建文件夹</span><code>书签栏 / 同步</code></div>
+                <div class="diff-row" data-kind="move"><span class="mark">→</span><span class="what" data-mock-text="'移动 ' + ui.pickedCount + ' 条'"></span><code>applyChanges</code></div>
+              </div>
+              <p class="caption">取消勾选某条后，只为它新建的空文件夹不会创建。</p>
+            </div>
+
+            <div class="side-block">
+              <h2>本次发送的内容</h2>
+              <p class="caption" style="line-height:1.6">只发了标题和地址，没抓页面正文。密钥只用于这一次请求。</p>
+              <div class="diff">
+                <div class="diff-row"><span class="what" style="color:var(--color-muted)">Svelte 5 文档…</span><code>svelte.dev</code></div>
+                <div class="diff-row"><span class="what" style="color:var(--color-muted)">WXT — 下一代…</span><code>wxt.dev</code></div>
+                <div class="diff-row"><span class="what" style="color:var(--color-muted)" data-mock-text="'…还有 ' + (agent.sent - 2) + ' 条'"></span></div>
+              </div>
+            </div>
+
+            <div class="side-foot">
+              <div class="guard" style="color:var(--color-warning)" data-mock-show="ui.sugView == 'rejected'">
+                <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-alert-triangle-outline"></use></svg>
+                <span>1 条越权指令已被丢弃，书签没有被改动。</span>
+              </div>
+              <div class="guard">
+                <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-lock-outline"></use></svg>
+                <span>建议方没有写权限。只有你点下面的按钮，才会走<strong>一次</strong> <code style="font-family:var(--font-mono);font-size:var(--text-xs)">applyChanges</code>，并且整批可撤销。</span>
+              </div>
+              <button class="btn btn-primary" type="button" data-mock-show="ui.sugView != 'applied'" data-mock-set="ui.sugView = 'applied'; agent.applied = ui.pickedCount; toast = '已整理 ' + ui.pickedCount + ' 条书签'"><span data-mock-text="'应用选中的 ' + ui.pickedCount + ' 条'"></span></button>
+              <button class="btn" type="button" data-mock-show="ui.sugView != 'applied'" data-mock-set="ui.sugView = 'empty'">重新生成</button>
+              <a class="btn btn-ghost" href="manager.html" data-mock-show="ui.sugView == 'applied'">回管理器</a>
+              <a class="btn btn-ghost" href="manager.html" data-mock-show="ui.sugView != 'applied'">取消，不写任何东西</a>
+              <span class="apply-note" data-mock-show="ui.sugView != 'applied'" data-mock-text="'已勾选 ' + ui.pickedCount + ' / 11 条'"></span>
+            </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="statusbar">
+    <span class="ok"><span class="dot"></span></span>
+    <span>上次同步 4 分钟前</span>
+    <span class="spacer"></span>
+    <span class="hide-narrow">预览里的任何操作都不会写进浏览器书签</span>
+  </div>
+</div>
+<script>
+  // 置信度条：宽度来自数据，逐条写进 style（data-mock-attr 不支持 style）。
+  function paintConfidence() {
+    const rows = mock.get('suggestions') || [];
+    document.querySelectorAll('.sug').forEach((row, index) => {
+      const value = rows[index] ? rows[index].confidence : 0;
+      row.querySelector('.conf-bar i')?.style.setProperty('width', value + '%');
+      const level = rows[index]?.level;
+      row.querySelector('.conf')?.setAttribute('data-level', level || 'high');
+    });
+  }
+  if (typeof mock.on === 'function') mock.on(paintConfidence);
+  document.addEventListener('DOMContentLoaded', paintConfidence);
+  setTimeout(paintConfidence, 0);
+</script>
+</body>
+</html>

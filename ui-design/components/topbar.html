@@ -1,0 +1,52 @@
+<header class="topbar" data-active="{{active | manager}}">
+  <a class="brand" href="manager.html">
+    <span class="brand-mark">P</span>
+    <span class="brand-name">Pockmark</span>
+    <span class="brand-version">v0.4.2</span>
+  </a>
+
+  <label class="search">
+    <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-search-outline"></use></svg>
+    <input type="search" placeholder="{{placeholder | 搜索标题或网址…}}" aria-label="搜索书签" data-mock-model="ui.query">
+    <a class="search-clear" href="manager.html" aria-label="清空搜索" data-mock-show="ui.query != ''" data-mock-set="ui.query = ''">
+      <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+    </a>
+    <kbd>Ctrl F</kbd>
+  </label>
+
+  <a class="topbar-title" href="manager.html">{{title | 设置}}</a>
+
+  <div class="topbar-end">
+    <span class="meta-line hide-narrow">{{count | 412 个书签}}</span>
+    <button class="btn btn-icon" type="button" title="切换外观" aria-label="切换外观" data-mock-set="ui.theme = ui.theme == 'dark' ? 'light' : 'dark'">
+      <svg class="icon icon-lg"><use href="icons.svg#ic-tabler-moon-outline"></use></svg>
+    </button>
+    <a class="btn btn-icon" href="settings.html" title="同步设置" aria-label="同步设置">
+      <svg class="icon icon-lg"><use href="icons.svg#ic-tabler-settings-outline"></use></svg>
+    </a>
+  </div>
+</header>
+
+<style>
+  /* 设置 / 导入这类二级页面：中间不放搜索，放一个返回，别留一个空槽 */
+  .topbar .topbar-title { display: none; flex: 1; align-self: stretch; align-items: center; color: var(--color-muted); font-size: var(--text-md); }
+  .topbar .topbar-title:hover { color: var(--color-text); }
+  .topbar[data-active="settings"] .search,
+  .topbar[data-active="import"] .search { display: none; }
+  .topbar[data-active="settings"] .topbar-title,
+  .topbar[data-active="import"] .topbar-title { display: flex; }
+  .topbar .brand-version { color: var(--color-faint); }
+
+  /* 搜索框里的清空按钮：只在有内容时出现，占住 kbd 左边一格 */
+  .topbar .search-clear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    flex: none;
+    border-radius: var(--radius-sm);
+    color: var(--color-faint);
+  }
+  .topbar .search-clear:hover { background: var(--color-surface-3); color: var(--color-text); }
+</style>

@@ -1,0 +1,45 @@
+{
+  "screens": {
+    "manager.html": {
+      "original": {
+        "kind": "web",
+        "size": "1280x800"
+      }
+    },
+    "grid.html": {
+      "original": {
+        "kind": "web",
+        "size": "1280x800"
+      }
+    },
+    "suggest.html": {
+      "original": {
+        "kind": "web",
+        "size": "1280x800"
+      }
+    },
+    "import.html": {
+      "original": {
+        "kind": "web",
+        "size": "1280x800"
+      }
+    },
+    "settings.html": {
+      "original": {
+        "kind": "web",
+        "size": "1280x800"
+      }
+    },
+    "popup.html": {
+      "original": {
+        "kind": "web",
+        "size": "340x560"
+      }
+    }
+  },
+  "devices": [
+    "1280x800",
+    "1024x680"
+  ],
+  "format": "dsh-design-studio/page-settings@1"
+}

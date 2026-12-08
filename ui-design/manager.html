@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:有数据, empty:空结果">
+<title>管理器 · Pockmark</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="hit.css">
+<style>
+  .list { padding-bottom: var(--space-4); }
+  .list-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 30px;
+    padding: 0 var(--space-4);
+    background: var(--color-surface-2);
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    letter-spacing: .04em;
+  }
+  .list-head .h-pick { width: 14px; }
+  .list-head .h-fav { width: 20px; }
+  .list-head .h-main { flex: 1; min-width: 0; }
+  .list-head .h-path { width: 128px; text-align: right; }
+  .list-head .h-ago { width: 64px; text-align: right; }
+
+  /* 选中计数胶囊 */
+  .picked-count {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-primary-soft);
+    color: var(--color-text);
+    font: 600 var(--text-sm)/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 排序：一个下拉，不占工具条 */
+  .sort-label { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-muted); font-size: var(--text-sm); }
+  .sort-select {
+    height: 26px;
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+  }
+
+  /* 拖拽：拖起时列表进入拖动态，落点目录由组件高亮 */
+  .drop-hint {
+    display: none;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-2) var(--space-4) 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-hover);
+    font-size: var(--text-sm);
+  }
+  .content.dragging .drop-hint { display: flex; }
+
+  /* 右键菜单：桌面软件的老习惯，位置跟着指针走 */
+  .ctx {
+    position: fixed;
+    z-index: 40;
+    min-width: 208px;
+    padding: var(--space-1);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    display: none;
+  }
+  .ctx.is-open { display: block; }
+  .ctx-head {
+    padding: var(--space-1) var(--space-2) var(--space-2);
+    color: var(--color-faint);
+    font-size: var(--text-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ctx-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    height: 30px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-size: var(--text-md);
+    text-align: left;
+  }
+  .ctx-item:hover { background: var(--color-surface-3); }
+  .ctx-item .icon { color: var(--color-muted); }
+  .ctx-item kbd { margin-left: auto; }
+  .ctx-item.is-danger { color: var(--color-danger); }
+  .ctx-item.is-danger .icon { color: var(--color-danger); }
+  .ctx-sep { height: 1px; margin: var(--space-1) 0; background: var(--color-line); }
+
+  /* 行内"正在移到哪"的即时反馈 */
+  .toast { z-index: 30; }
+
+  /* 深色外观由 data-mock 绑在 <html> 上，和设置页共用一个开关 */
+  html[data-theme="dark"] {
+    --color-bg: #14171b; --color-surface: #1b1f24; --color-surface-2: #20252b;
+    --color-surface-3: #272d34; --color-text: #e8ebef; --color-muted: #9aa3ad; --color-faint: #8b95a0;
+    --color-line: #272d34; --color-line-strong: #39414a; --color-primary: #6aa9e8; --color-primary-ink: #0d1116;
+    --color-primary-solid: #4f93d6; --color-primary-hover: #9cc9f2; --color-primary-soft: #1d2b3b;
+    --color-inverse-bg: #e8ebef; --color-inverse-ink: #14171b;
+    --shadow-sm: none; --shadow-md: none;
+    color-scheme: dark;
+  }
+</style>
+</head>
+<body>
+<div class="window">
+
+  <c-topbar active="manager" count="412 个书签" />
+
+  <div class="body">
+    <c-folder-tree bar="is-active" />
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="toolbar-lead">
+          <h1 class="page-title">书签栏</h1>
+          <span class="meta-line" data-mock-show="ui.query == ''">186 个书签</span>
+          <span class="meta-line" data-mock-show="ui.query != ''">搜索「<span data-mock-text="ui.query"></span>」· 18 条里命中 6 条</span>
+          <span class="picked-count" data-mock-show="bookmarks[0].picked || bookmarks[1].picked || bookmarks[2].picked" data-mock-text="'已选 ' + (bookmarks[0].picked + bookmarks[1].picked + bookmarks[2].picked + bookmarks[3].picked + bookmarks[4].picked + bookmarks[5].picked + bookmarks[6].picked + bookmarks[7].picked + bookmarks[8].picked + bookmarks[9].picked + bookmarks[10].picked + bookmarks[11].picked + bookmarks[12].picked + bookmarks[13].picked + bookmarks[14].picked + bookmarks[15].picked + bookmarks[16].picked + bookmarks[17].picked) + ' 项'"></span>
+        </div>
+        <div class="toolbar-actions">
+          <label class="sort-label hide-narrow">排序
+            <select class="sort-select" data-mock-model="ui.sort">
+              <option value="recent">按收藏时间</option>
+              <option value="title">按标题</option>
+              <option value="folder">按文件夹</option>
+            </select>
+          </label>
+          <div class="segmented" role="group" aria-label="视图">
+            <a href="manager.html" class="is-active" aria-current="page" data-mock-set="ui.view = 'list'">
+              <svg class="icon"><use href="icons.svg#ic-tabler-menu-outline"></use></svg>
+              列表
+            </a>
+            <a href="grid.html" data-mock-set="ui.view = 'grid'">
+              <svg class="icon"><use href="icons.svg#ic-tabler-layout-grid-outline"></use></svg>
+              导航
+            </a>
+          </div>
+
+          <!-- 没选中：整理建议是唯一主操作 -->
+          <a class="btn btn-primary" href="suggest.html" data-mock-show="!bookmarks[0].picked && !bookmarks[1].picked && !bookmarks[2].picked">
+            <svg class="icon"><use href="icons.svg#ic-tabler-list-check-outline"></use></svg>
+            整理建议
+          </a>
+
+          <!-- 选中后：批量操作接管工具条，主按钮让位 -->
+          <div class="toolbar-actions" data-mock-show="bookmarks[0].picked || bookmarks[1].picked || bookmarks[2].picked">
+            <button class="btn" type="button" data-mock-set="toast = '已选中当前列表的全部 18 条'">全选</button>
+            <button class="btn btn-danger" type="button" data-mock-set="bookmarks[0].picked = false; bookmarks[1].picked = false; bookmarks[2].picked = false; bookmarks[3].picked = false; bookmarks[4].picked = false; bookmarks[5].picked = false; bookmarks[6].picked = false; bookmarks[7].picked = false; bookmarks[8].picked = false; bookmarks[9].picked = false; bookmarks[10].picked = false; bookmarks[11].picked = false; bookmarks[12].picked = false; bookmarks[13].picked = false; bookmarks[14].picked = false; bookmarks[15].picked = false; bookmarks[16].picked = false; bookmarks[17].picked = false; toast = '已删除选中的书签，可以撤销'">
+              <svg class="icon"><use href="icons.svg#ic-tabler-trash-outline"></use></svg>
+              删除
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="list-head" data-mock-show="!ui.empty">
+          <span class="h-pick"></span>
+          <span class="h-fav"></span>
+          <span class="h-main">标题 / 地址</span>
+          <span class="h-path">所在文件夹</span>
+          <span class="h-ago">收藏时间</span>
+        </div>
+
+        <div class="drop-hint">
+          <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+          拖到左边某个文件夹上松手就移过去；按 Esc 取消。
+        </div>
+        <ul class="list" data-mock-each="b in bookmarks" data-mock-show="!ui.empty">
+          <template>
+            <c-bookmark-row :title="b.title" :url="b.url" :path="b.folder" :ago="b.added" :letter="b.letter" :tone="b.tone" :status="b.status" :checked="b.checked" />
+          </template>
+        </ul>
+
+        <div class="empty" data-mock-show="ui.empty">
+          <span class="empty-mark">
+            <svg class="icon icon-lg"><use href="icons.svg#ic-tabler-search-outline"></use></svg>
+          </span>
+          <span class="empty-title">没有匹配的书签</span>
+          <p>「<span data-mock-text="ui.query"></span>」在 412 个书签里没有结果。换个关键词，或者按 <kbd>Esc</kbd> 清空搜索回到全部。</p>
+          <div class="toolbar-actions">
+            <a class="btn" href="manager.html" data-mock-set="ui.query = ''; ui.empty = false">清空搜索</a>
+            <a class="btn btn-primary" href="import.html">导入书签</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast：撤销是删除之后的唯一退路，所以它比提示更重 -->
+      <div class="toast" data-mock-show="toast != ''">
+        <span data-mock-text="toast"></span>
+        <button type="button" data-mock-set="toast = ''">
+          <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-arrow-back-up-outline"></use></svg>
+          撤销
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <div class="ctx" id="ctxmenu" role="menu" aria-label="书签操作">
+    <div class="ctx-head" data-mock-text="menu.title"></div>
+    <button class="ctx-item" type="button" data-mock-set="toast = '已在新标签页打开'; menu.open = false">
+      <svg class="icon"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+      在新标签页打开<kbd>Enter</kbd>
+    </button>
+    <button class="ctx-item" type="button" data-mock-set="bookmarks[0].picked = true; bookmarks[0].status = 'selected'; bookmarks[0].checked = 'checked'; menu.open = false">
+      <svg class="icon"><use href="icons.svg#ic-tabler-list-check-outline"></use></svg>
+      选中这一条
+    </button>
+    <div class="ctx-sep"></div>
+    <button class="ctx-item" type="button" data-mock-set="toast = '打开「移到文件夹」选择器'; menu.open = false">
+      <svg class="icon"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+      移到文件夹…<kbd>M</kbd>
+    </button>
+    <button class="ctx-item" type="button" data-mock-set="toast = '已复制链接'; menu.open = false">
+      <svg class="icon"><use href="icons.svg#ic-tabler-download-outline"></use></svg>
+      复制链接
+    </button>
+    <div class="ctx-sep"></div>
+    <button class="ctx-item is-danger" type="button" data-mock-set="toast = '已删除 1 个书签，可以撤销'; menu.open = false">
+      <svg class="icon"><use href="icons.svg#ic-tabler-trash-outline"></use></svg>
+      删除<kbd>Del</kbd>
+    </button>
+  </div>
+  <div class="statusbar">
+    <span class="ok"><span class="dot"></span></span>
+    <span data-mock-text="sync.status == 'ok' ? '已同步 · ' + sync.lastOk : '同步失败 · ' + sync.code"></span>
+    <span class="spacer"></span>
+    <a href="import.html" class="hide-narrow">导入书签</a>
+    <span class="hide-narrow">Ctrl F 搜索 · Ctrl A 全选 · Delete 删除</span>
+  </div>
+</div>
+
+<script>
+  // ── 交互逻辑 ──────────────────────────────────────────────────────────
+  // 只演示"点得动、换页还在"，数据一律走 mock（mock.json 是唯一数据源），
+  // 落代码时这一整段对应 src/stores/bookmarks.svelte.ts + lib/bookmarks/actions.ts。
+
+  const BOOKMARK_KEYS = ['b01','b02','b03','b04','b05','b06','b07','b08','b09','b10','b11','b12','b13','b14','b15','b16','b17','b18'];
+
+  /** 勾选 / 取消：同时更新数据里的 picked、checked 和行外观 status。 */
+  function toggleRow(bookmarkId) {
+    const data = mock.get('bookmarks') || [];
+    const index = data.findIndex((item) => item.id === bookmarkId);
+    if (index < 0) return;
+    const next = !data[index].picked;
+    mock.set(`bookmarks[${index}].picked`, next);
+    mock.set(`bookmarks[${index}].checked`, next ? 'checked' : '');
+    mock.set(`bookmarks[${index}].status`, next ? 'selected' : 'idle');
+  }
+
+  // 行：点复选框勾选，点标题打开（href 指向真实地址，原型里只演示勾选）
+  document.addEventListener('change', (event) => {
+    const row = event.target.closest('.bm-row');
+    if (!row) return;
+    const title = row.querySelector('.bm-title')?.textContent?.trim();
+    const data = mock.get('bookmarks') || [];
+    const hit = data.find((item) => item.title === title);
+    if (hit) toggleRow(hit.id);
+  });
+
+  // 键盘：Ctrl/⌘ + F 聚焦搜索，Esc 清空，Ctrl/⌘ + A 全选，Delete 删除选中
+  document.addEventListener('keydown', (event) => {
+    const field = document.activeElement;
+    const inField = field instanceof HTMLInputElement && field.type !== 'checkbox';
+    const key = event.key.toLowerCase();
+    if ((event.metaKey || event.ctrlKey) && key === 'f') {
+      event.preventDefault();
+      document.querySelector('.search input')?.focus();
+      return;
+    }
+    if (event.key === 'Escape' && inField) {
+      mock.set('ui.query', '');
+      field.blur();
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && key === 'a' && !inField) {
+      event.preventDefault();
+      BOOKMARK_KEYS.forEach((id) => {
+        const data = mock.get('bookmarks') || [];
+        const index = data.findIndex((item) => item.id === id);
+        if (index < 0) return;
+        mock.set(`bookmarks[${index}].picked`, true);
+        mock.set(`bookmarks[${index}].checked`, 'checked');
+        mock.set(`bookmarks[${index}].status`, 'selected');
+      });
+      mock.set('toast', '已选中当前列表的全部 18 条');
+      return;
+    }
+    if (event.key === 'Delete' && !inField) {
+      const data = mock.get('bookmarks') || [];
+      const count = data.filter((item) => item.picked).length;
+      if (count === 0) return;
+      data.forEach((item, index) => {
+        mock.set(`bookmarks[${index}].picked`, false);
+        mock.set(`bookmarks[${index}].checked`, '');
+        mock.set(`bookmarks[${index}].status`, 'idle');
+      });
+      mock.set('toast', `已删除 ${count} 个书签，可以撤销`);
+    }
+  });
+
+// ── 拖拽换文件夹 ──────────────────────────────────────────────────────
+  // 拖起的行记在 ui.dragging，经过的目录上打 data-over，松手把 folder 写回那一条书签。
+  // 落代码时这里对应 applyChanges({ kind: 'move' })，并压一条可撤销的操作。
+  const content = document.querySelector('.content');
+  let dragTitle = '';
+
+  document.querySelectorAll('.list').forEach((list) => {
+    list.addEventListener('dragstart', (event) => {
+      const row = event.target.closest('.bm-row');
+      if (!row) return;
+      dragTitle = row.querySelector('.bm-title')?.textContent?.trim() || '';
+      row.dataset.drag = '1';
+      content?.classList.add('dragging');
+      document.querySelector('.rail')?.setAttribute('data-drop', '1');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', dragTitle);
+    });
+
+    list.addEventListener('dragend', () => {
+      document.querySelectorAll('.bm-row[data-drag]').forEach((row) => delete row.dataset.drag);
+      document.querySelectorAll('.tree-row[data-over]').forEach((row) => delete row.dataset.over);
+      content?.classList.remove('dragging');
+      document.querySelector('.rail')?.removeAttribute('data-drop');
+    });
+  });
+
+  document.querySelectorAll('.tree-row.drop-zone').forEach((zone) => {
+    zone.addEventListener('dragover', (event) => {
+      if (!dragTitle) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      zone.setAttribute('data-over', '1');
+    });
+    zone.addEventListener('dragleave', () => zone.removeAttribute('data-over'));
+    zone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      zone.removeAttribute('data-over');
+      if (!dragTitle) return;
+      const target = zone.getAttribute('data-drop') || '';
+      const rows = mock.get('bookmarks') || [];
+      const index = rows.findIndex((item) => item.title === dragTitle);
+      if (index < 0) return;
+      const from = rows[index].folder;
+      if (from === target) {
+        mock.set('toast', `「${dragTitle}」本来就在「${target}」`);
+        return;
+      }
+      mock.set(`bookmarks[${index}].folder`, target);
+      mock.set('toast', `已把「${dragTitle}」移到「${target}」，可以撤销`);
+    });
+  });
+
+  // ── 右键菜单 ──────────────────────────────────────────────────────────
+  // 在书签行上右键打开，位置贴着指针；点别处、按 Esc 或换页都会关掉。
+  const ctx = document.getElementById('ctxmenu');
+
+  document.querySelectorAll('.list').forEach((list) => {
+    list.addEventListener('contextmenu', (event) => {
+      const row = event.target.closest('.bm-row');
+      if (!row) return;
+      event.preventDefault();
+      const title = row.querySelector('.bm-title')?.textContent?.trim() || '';
+      mock.set('menu.title', title);
+      ctx.style.left = Math.min(event.clientX, window.innerWidth - 224) + 'px';
+      ctx.style.top = Math.min(event.clientY, window.innerHeight - 260) + 'px';
+      ctx.classList.add('is-open');
+    });
+  });
+
+  const closeMenu = () => ctx.classList.remove('is-open');
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#ctxmenu') && !event.target.closest('.bm-row')) closeMenu();
+  });
+  document.addEventListener('contextmenu', (event) => {
+    if (!event.target.closest('.bm-row')) closeMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeMenu();
+  });
+
+  // 搜索框输入：实时过滤列表（匹配标题或地址），没有命中就切到空状态
+  document.querySelector('.search input')?.addEventListener('input', (event) => {
+    const needle = event.target.value.trim().toLowerCase();
+    mock.set('ui.query', needle);
+    const data = mock.get('bookmarks') || [];
+    const hits = needle === ''
+      ? data.length
+      : data.filter((item) => item.title.toLowerCase().includes(needle) || item.url.toLowerCase().includes(needle)).length;
+    mock.set('ui.empty', needle !== '' && hits === 0);
+  });
+</script>
+</body>
+</html>

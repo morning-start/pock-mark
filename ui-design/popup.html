@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web 340x560">
+<meta name="dsh-states" content="default:可收藏, saved:刚收藏, error:读取失败">
+<title>弹窗 · Pockmark</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="hit.css">
+<style>
+  /* 工具栏弹窗：340 宽，四个动作 + 最近文件夹 + 两个数。不做成一个小号管理器。
+     画布按窗口尺寸铺开，所以这里画出弹窗真实的 340 宽和投影，旁边留空。 */
+  body {
+    background: var(--color-bg);
+    display: grid;
+    place-items: start center;
+    padding: var(--space-4);
+    min-height: 0;
+  }
+  .popup {
+    width: 340px;
+    padding: var(--space-3);
+    display: grid;
+    gap: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+
+  .pop-head { display: flex; align-items: center; gap: var(--space-2); }
+  .pop-head .brand-mark { width: 22px; height: 22px; font-size: var(--text-sm); }
+  .pop-head strong { font: 600 var(--text-md)/1 var(--font-display); }
+  .pop-head .ver { color: var(--color-muted); font-size: var(--text-xs); }
+  .pop-head .link { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-1); margin-right: calc(-1 * var(--space-1)); margin-left: auto; color: var(--color-muted); font-size: var(--text-sm); }
+  .pop-head .link:hover { color: var(--color-primary-hover); }
+
+  /* 当前页：这次要收藏什么，先亮出来 */
+  .now {
+    display: grid; gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-2);
+  }
+  .now .site { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  .now .fav { width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--radius-sm); background: #e8f0fb; color: #2b5c96; font: 700 var(--text-xs)/1 var(--font-display); }
+  .now .host { color: var(--color-muted); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .now .title { font-size: var(--text-md); color: var(--color-text); line-height: 1.45; }
+  .now .target { color: var(--color-muted); font-size: var(--text-sm); }
+  .now .target b { color: var(--color-text); font-weight: 500; }
+  .now .btn { justify-content: center; }
+
+  .recent { display: grid; gap: 1px; }
+  .recent-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 var(--space-2) var(--space-1); }
+  .recent-head h2 { color: var(--color-muted); font: 600 var(--text-xs)/1.4 var(--font-sans); letter-spacing: .02em; }
+  .recent-head a { display: inline-flex; align-items: center; min-height: 24px; color: var(--color-muted); font-size: var(--text-xs); }
+  .recent-head a:hover { color: var(--color-primary-hover); }
+  .recent a.row {
+    display: flex; align-items: center; gap: var(--space-2);
+    height: 30px; padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    color: var(--color-text); font-size: var(--text-md);
+  }
+  .recent a.row:hover { background: var(--color-surface-3); }
+  .recent a.row .icon { color: var(--color-faint); }
+  .recent a.row .n { margin-left: auto; color: var(--color-faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  .recent a.row .k { color: var(--color-muted); font-size: var(--text-xs); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: 0 5px; }
+
+  .stats { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) 0; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
+  .stats div { display: grid; gap: 1px; }
+  .stats .v { font: 600 var(--text-lg)/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+  .stats .k { color: var(--color-muted); font-size: var(--text-xs); }
+  .stats .sync { margin-left: auto; text-align: right; }
+
+  .pop-foot { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  .pop-foot a { justify-content: center; }
+
+  /* 状态 */
+  .saved-note, .err-note { display: none; }
+  .state-saved .saved-note, .state-error .err-note { display: flex; }
+  .state-saved .now .btn, .state-error .now { display: none; }
+  .saved-note {
+    align-items: center; gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-success-soft);
+    color: var(--color-success);
+    font-size: var(--text-sm);
+  }
+  .saved-note a { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-1); margin-right: calc(-1 * var(--space-1)); margin-left: auto; color: var(--color-primary-hover); font-weight: 500; }
+  .err-note {
+    align-items: flex-start; gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+</style>
+</head>
+<body>
+<div class="popup" id="popup">
+
+  <div class="pop-head">
+    <span class="brand-mark">P</span>
+    <strong>Pockmark</strong>
+    <span class="ver">v0.4.2</span>
+    <a class="link" href="settings.html">设置</a>
+  </div>
+
+  <div class="err-note">
+    <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-alert-triangle-outline"></use></svg>
+    <span>无法读取书签：扩展刚更新，后台还没起来。等两秒点这里重试，或直接打开管理器。</span>
+  </div>
+
+  <section class="now">
+    <div class="site">
+      <span class="fav">M</span>
+      <span class="host" data-mock-text="capture.host"></span>
+    </div>
+    <p class="title" data-mock-text="capture.title"></p>
+    <p class="target">收藏到 <b data-mock-text="capture.target"></b></p>
+    <button class="btn btn-primary" type="button" data-mock-set="capture.saved = true; toast = '已收藏到 ' + capture.target">收藏到最近用的文件夹</button>
+  </section>
+
+  <div class="saved-note" data-mock-show="capture.saved">
+    <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-circle-check-outline"></use></svg>
+    <span data-mock-text="'已收藏到 ' + capture.target"></span>
+    <a href="manager.html" data-mock-set="capture.saved = false">撤销</a>
+  </div>
+
+  <section class="recent">
+    <div class="recent-head">
+      <h2>最近用的文件夹</h2>
+      <a href="manager.html">搜索文件夹…</a>
+    </div>
+    <a class="row" href="manager.html" data-mock-set="capture.target = '开发 / 前端框架'"><svg class="icon icon-sm"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>开发 / 前端框架<span class="k">1</span></a>
+    <a class="row" href="manager.html" data-mock-set="capture.target = '开发 / 工具链'"><svg class="icon icon-sm"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>开发 / 工具链<span class="k">2</span></a>
+    <a class="row" href="manager.html" data-mock-set="capture.target = '稍后读'"><svg class="icon icon-sm"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>稍后读<span class="k">3</span></a>
+    <a class="row" href="manager.html" data-mock-set="capture.target = '设计 / 配色'"><svg class="icon icon-sm"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>设计 / 配色<span class="k">4</span></a>
+    <a class="row" href="manager.html"><svg class="icon icon-sm"><use href="icons.svg#ic-tabler-folder-plus-outline"></use></svg>新建文件夹…</a>
+  </section>
+
+  <div class="stats">
+    <div><span class="v">412</span><span class="k">书签</span></div>
+    <div><span class="v">29</span><span class="k">文件夹</span></div>
+    <div class="sync">
+      <span class="v" style="font-size:var(--text-sm)">4 分钟前</span>
+      <span class="k">已同步 · 坚果云</span>
+    </div>
+  </div>
+
+  <div class="pop-foot">
+    <a class="btn" href="manager.html">
+      <svg class="icon"><use href="icons.svg#ic-tabler-menu-outline"></use></svg>
+      管理器
+    </a>
+    <a class="btn" href="import.html">
+      <svg class="icon"><use href="icons.svg#ic-tabler-upload-outline"></use></svg>
+      导入
+    </a>
+  </div>
+</div>
+
+<script>
+  // 收藏流程：选目录 → 收藏 → 可撤销。失败分支对应 popup error 态（后台没起来时）。
+  // ?state=saved|error 用来直接看那两种样子。
+  const preset = new URLSearchParams(location.search).get('state');
+  if (preset === 'saved') mock.set('capture.saved', true);
+  if (preset === 'error') mock.set('sync.status', 'failed');
+  document.querySelectorAll('.saved-note a').forEach((link) => {
+    link.addEventListener('click', () => mock.set('capture.saved', false));
+  });
+</script>
+</body>
+</html>

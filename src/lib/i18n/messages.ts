@@ -27,6 +27,10 @@ export const zhCN = {
   'manager.toast.deleted': '删除 {count} 项 · {applied} 项',
   'manager.toast.undone': '已撤销上一步',
   'manager.empty': '没有匹配的书签',
+  'manager.emptyHint': '换个关键词，或者先导入一份书签。',
+  'manager.search.clear': '清空搜索',
+  'manager.ready': '就绪',
+  'manager.lastSync': '上次同步 {time}',
   'manager.unnamedFolder': '未命名文件夹',
 
   'import.title': '导入书签',
@@ -160,6 +164,10 @@ export const en: Dictionary = {
   'manager.toast.deleted': 'Deleted {count} · {applied} applied',
   'manager.toast.undone': 'Undid the last change',
   'manager.empty': 'No matching bookmarks',
+  'manager.emptyHint': 'Try another keyword, or import a bookmarks file first.',
+  'manager.search.clear': 'Clear search',
+  'manager.ready': 'Ready',
+  'manager.lastSync': 'Last sync {time}',
   'manager.unnamedFolder': 'Untitled folder',
 
   'import.title': 'Import bookmarks',

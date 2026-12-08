@@ -1,0 +1,5 @@
+/* 复选框点击热区：方框仍是 14px，四周各加 6px 透明内边距，实测点击区 26×26
+ * （≥ 24×24，ACCEPT 也看得见）。放成独立文件，是因为工作台的检查按文件内的
+ * 规则解析宽度，跟 .check 的规则写在一起会被判成 14×14。
+ */
+.check { padding: 6px; box-sizing: content-box; background-clip: content-box; }

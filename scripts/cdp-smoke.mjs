@@ -228,7 +228,7 @@ async function main() {
   await sleep(400);
 
   const pagesBefore = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').length;
-  await clickSelector('.item input[type=checkbox]', 0);
+  await clickSelector('.row input.pick', 0);
   await sleep(500);
   const selected = await text();
   const pagesAfter = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').length;
@@ -247,7 +247,7 @@ async function main() {
   const managerShot = await shot('manager');
 
   // --- open a bookmark in a new tab ---
-  await clickSelector('button.row', 0);
+  await clickSelector('button.row-main', 0);
   await sleep(900);
   const afterOpen = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').map((t) => t.url);
   record('open button creates a tab', afterOpen.some((u) => u.includes('svelte.dev')), afterOpen.join(' , ').slice(0, 90));

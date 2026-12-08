@@ -1,0 +1,149 @@
+<aside class="rail">
+  <div class="rail-head">文件夹</div>
+  <div class="rail-scroll">
+    <nav class="tree" aria-label="文件夹">
+      <a class="tree-row is-all drop-zone" data-active="{{all | }}" href="manager.html" data-mock-set="ui.folder = 'all'" data-drop="全部书签">
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-bookmark-outline"></use></svg>
+        <span class="tree-label">全部书签</span>
+        <span class="tree-count num">412</span>
+      </a>
+
+      <a class="tree-row drop-zone" data-active="{{bar | is-active}}" href="manager.html" data-mock-set="ui.folder = 'bar'" data-drop="书签栏">
+        <span class="tree-gap"></span>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">书签栏</span>
+        <span class="tree-count num">186</span>
+      </a>
+
+      <a class="tree-row depth-1 drop-zone" data-active="{{dev | }}" href="manager.html" data-mock-set="ui.folder = 'dev'" data-drop="开发">
+        <svg class="icon tree-chev"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">开发</span>
+        <span class="tree-count num">54</span>
+      </a>
+
+      <a class="tree-row depth-2 drop-zone" data-active="" href="manager.html" data-mock-set="ui.folder = 'fe'" data-drop="前端框架">
+        <span class="tree-gap"></span>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">前端框架</span>
+        <span class="tree-count num">23</span>
+      </a>
+
+      <a class="tree-row depth-2 drop-zone" data-active="" href="manager.html" data-mock-set="ui.folder = 'tools'" data-drop="工具链">
+        <span class="tree-gap"></span>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">工具链</span>
+        <span class="tree-count num">18</span>
+      </a>
+
+      <a class="tree-row depth-2 drop-zone" data-active="" href="manager.html" data-mock-set="ui.folder = 'ds'" data-drop="设计系统">
+        <span class="tree-gap"></span>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">设计系统</span>
+        <span class="tree-count num">13</span>
+      </a>
+
+      <a class="tree-row depth-1 drop-zone" data-active="{{design | }}" href="manager.html" data-mock-set="ui.folder = 'design'" data-drop="设计">
+        <svg class="icon tree-chev is-open"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">设计</span>
+        <span class="tree-count num">41</span>
+      </a>
+
+      <a class="tree-row depth-2 drop-zone" data-active="" href="manager.html" data-mock-set="ui.folder = 'color'" data-drop="配色">
+        <span class="tree-gap"></span>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">配色</span>
+        <span class="tree-count num">12</span>
+      </a>
+
+      <a class="tree-row depth-2 drop-zone" data-active="" href="manager.html" data-mock-set="ui.folder = 'type'" data-drop="字体">
+        <span class="tree-gap"></span>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">字体</span>
+        <span class="tree-count num">9</span>
+      </a>
+
+      <a class="tree-row drop-zone" data-active="{{read | }}" href="manager.html" data-mock-set="ui.folder = 'read'" data-drop="稍后读">
+        <svg class="icon tree-chev"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">稍后读</span>
+        <span class="tree-count num">67</span>
+      </a>
+
+      <a class="tree-row drop-zone" data-active="{{other | }}" href="manager.html" data-mock-set="ui.folder = 'other'" data-drop="其他书签">
+        <span class="tree-gap"></span>
+        <svg class="icon tree-ico"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+        <span class="tree-label">其他书签</span>
+        <span class="tree-count num">89</span>
+      </a>
+    </nav>
+  </div>
+
+  <div class="rail-foot">
+    <button class="btn btn-ghost new-folder" type="button" data-mock-show="!ui.creating" data-mock-set="ui.creating = true; ui.newFolder = ''">
+      <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-plus-outline"></use></svg>
+      新建文件夹
+    </button>
+    <form class="new-folder-form" data-mock-show="ui.creating" data-mock-submit="ui.creating = false; if (ui.newFolder != '') { toast = '已新建文件夹「' + ui.newFolder + '」'; ui.newFolder = ''; }">
+      <input class="input" type="text" placeholder="文件夹名称，回车创建" aria-label="文件夹名称" data-mock-model="ui.newFolder">
+      <button class="btn btn-primary" type="submit">创建</button>
+      <button class="btn btn-ghost" type="button" aria-label="取消" data-mock-set="ui.creating = false; ui.newFolder = ''">
+        <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+      </button>
+    </form>
+  </div>
+</aside>
+
+<style>
+
+  .rail .tree { display: grid; gap: 1px; }
+
+  /* 行高 28：桌面密度，点击区仍 ≥ 24 */
+  .rail .tree-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    color: var(--color-muted);
+    font-size: var(--text-md);
+    transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  }
+  .rail .tree-row:hover { background: var(--color-surface-3); color: var(--color-text); }
+
+  /* 选中：主色浅染 + 文字转深，不用实色（实色太重，一屏会出现两块） */
+  .rail .tree-row[data-active="is-active"] {
+    background: var(--color-primary-soft);
+    color: var(--color-text);
+    font-weight: 500;
+  }
+  .rail .tree-row[data-active="is-active"] .tree-ico { color: var(--color-primary-hover); }
+  .rail .tree-row[data-active="is-active"] .tree-count { color: var(--color-muted); }
+
+  /* 拖拽：整栏在拖的时候变浅，能接的目录描一圈虚线，当前悬停的那个填实 */
+  .rail[data-drop="1"] .tree-row.drop-zone { outline: 1px dashed var(--color-primary-line); outline-offset: -1px; }
+  .rail .tree-row[data-over="1"] {
+    background: var(--color-primary-soft);
+    color: var(--color-text);
+    outline: 1px solid var(--color-primary) !important;
+  }
+
+  .rail .depth-1 { padding-left: var(--space-4); }
+  .rail .depth-2 { padding-left: var(--space-6); }
+
+  .rail .tree-gap { width: 14px; flex: none; }
+  .rail .tree-chev { width: 14px; height: 14px; color: var(--color-faint); flex: none; transition: transform var(--dur) var(--ease); }
+  .rail .tree-chev.is-open { transform: rotate(90deg); }
+  .rail .tree-ico { width: 15px; height: 15px; color: var(--color-faint); }
+  .rail .tree-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .rail .tree-count { color: var(--color-faint); font-size: var(--text-sm); }
+  .rail .is-all .tree-count { color: var(--color-muted); }
+
+  .rail .new-folder { width: 100%; justify-content: flex-start; color: var(--color-muted); }
+  .rail .new-folder-form { display: flex; gap: var(--space-1); align-items: center; }
+  .rail .new-folder-form .input { flex: 1; min-width: 0; height: 28px; min-height: 28px; padding: 0 var(--space-2); font-size: var(--text-sm); }
+  .rail .new-folder-form .btn { min-height: 28px; padding: 0 var(--space-2); }
+</style>

@@ -37,105 +37,136 @@
 
 {#if items.length === 0}
   <div class="empty">
-    <div class="glyph" aria-hidden="true">🔖</div>
-    <p>{i18n.t('manager.empty')}</p>
+    <p class="empty-title">{i18n.t('manager.empty')}</p>
+    <p class="empty-hint">{i18n.t('manager.emptyHint')}</p>
   </div>
 {:else}
   <ul class="items">
     {#each items as item (item.node.id)}
-      <li class="item" class:selected={selected.has(item.node.id)} animate:flip={{ duration: 160 }}>
-        <span class="check">
-          <input
-            type="checkbox"
-            checked={selected.has(item.node.id)}
-            aria-label={i18n.t('manager.select', { title: item.node.title || item.node.url || '' })}
-            onchange={() => ontoggle(item.node)}
-          />
-        </span>
-
-        <button class="row" type="button" onclick={() => onopen(item.node)} title={item.node.url}>
-          <FaviconIcon title={item.node.title} url={item.node.url} size={16} />
+      <li class="row" class:selected={selected.has(item.node.id)} animate:flip={{ duration: 160 }}>
+        <input
+          class="pick"
+          type="checkbox"
+          checked={selected.has(item.node.id)}
+          aria-label={i18n.t('manager.select', { title: item.node.title || item.node.url || '' })}
+          onchange={() => ontoggle(item.node)}
+        />
+        <FaviconIcon title={item.node.title} url={item.node.url} size={20} />
+        <button class="row-main" type="button" onclick={() => onopen(item.node)} title={item.node.url}>
           <span class="title">{item.node.title || item.node.url}</span>
-          <span class="spacer"></span>
-          <span class="domain">{domainOf(item.node.url)}</span>
-          <span class="ago">{ago(item.node)}</span>
+          <span class="url">{item.node.url ? domainOf(item.node.url) : ''}</span>
         </button>
+        <span class="path">{item.path}</span>
+        <span class="ago">{ago(item.node)}</span>
       </li>
     {/each}
   </ul>
 {/if}
 
 <style>
-  .items { list-style: none; margin: 0; padding: 4px 8px; }
-
-  .item {
-    display: flex;
-    align-items: center;
-    border-radius: var(--radius);
-    transition: background var(--fast) var(--ease);
-  }
-
-  .item:hover { background: var(--hover); }
-  .item.selected { background: var(--accent-bg); }
-
-  .check {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    align-self: stretch;
-  }
-
-  .check input {
-    margin: 0;
-    accent-color: var(--accent);
-    cursor: pointer;
-    width: 15px;
-    height: 15px;
-  }
+  .items { list-style: none; margin: 0; padding: 0; }
 
   .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 40px;
+    padding: 0 var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    transition: background var(--dur-fast) var(--ease);
+  }
+
+  .row:hover { background: var(--color-surface-2); }
+  .row.selected { background: var(--color-primary-soft); }
+
+  .pick {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    flex: none;
+    accent-color: var(--color-primary);
+    opacity: 0.45;
+    cursor: pointer;
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+
+  .row:hover .pick,
+  .row.selected .pick,
+  .pick:focus-visible,
+  .pick:checked { opacity: 1; }
+
+  .row-main {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 12px 8px 0;
-    background: none;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    height: 100%;
+    padding: 0;
     border: 0;
-    border-radius: 0;
+    background: none;
     text-align: left;
-    height: 36px;
   }
 
-  .row:hover { background: none; }
+  .row-main > * { flex: none; }
+  .row-main .url { flex: 1; }
+
+  .row-main:hover { background: none; }
 
   .title {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    color: var(--color-text);
+    font-size: var(--text-md);
   }
 
-  .spacer { flex: 1; }
+  .row:hover .title { color: var(--color-primary-hover); }
 
-  .domain,
-  .ago {
+  .url {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-faint);
+    font-size: var(--text-sm);
+  }
+
+  .path {
     flex: none;
-    color: var(--muted);
-    font-size: 12px;
+    width: 132px;
+    text-align: right;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .ago { color: var(--time); min-width: 54px; text-align: right; }
+  .ago {
+    flex: none;
+    width: 64px;
+    text-align: right;
+    color: var(--color-faint);
+    font-size: var(--text-sm);
+  }
 
   .empty {
     display: grid;
+    gap: 6px;
     place-items: center;
-    gap: 10px;
-    padding: 96px 20px;
-    color: var(--muted);
+    padding: var(--space-8, 64px) var(--space-4);
+    text-align: center;
   }
 
-  .glyph { font-size: 28px; opacity: 0.5; }
-  .empty p { margin: 0; font-size: 13px; }
+  .empty-title { margin: 0; color: var(--color-text); font-size: var(--text-md); }
+  .empty-hint { margin: 0; color: var(--color-faint); font-size: var(--text-sm); }
+
+  @media (max-width: 1000px) {
+    .url { display: none; }
+    .path { width: 104px; }
+  }
 </style>

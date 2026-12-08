@@ -1,0 +1,1120 @@
+{
+    "ui":  {
+               "view":  "list",
+               "theme":  "light",
+               "query":  "",
+               "folder":  "书签栏",
+               "sort":  "recent",
+               "expanded":  {
+                                "dev":  true,
+                                "design":  true,
+                                "fe":  false,
+                                "tools":  false,
+                                "ds":  false,
+                                "color":  false,
+                                "type":  false,
+                                "read":  false,
+                                "other":  false
+                            },
+               "marked":  {
+
+                          },
+               "newFolder":  "",
+               "creating":  false,
+               "empty":  false,
+               "sugView":  "review",
+               "newFolders":  3,
+               "pickedCount":  9,
+               "keepCount":  2,
+               "facts":  "已发送 40 条（按 40 条一批）· 共 186 条待整理 · 会新建 3 个文件夹 · 移动 9 条，保留 2 条",
+               "dragging":  "",
+               "dragOver":  "",
+               "dragTarget":  ""
+           },
+    "folders":  [
+                    {
+                        "id":  "bar",
+                        "title":  "书签栏",
+                        "parent":  "",
+                        "count":  186,
+                        "open":  true
+                    },
+                    {
+                        "id":  "dev",
+                        "title":  "开发",
+                        "parent":  "bar",
+                        "count":  54,
+                        "open":  true
+                    },
+                    {
+                        "id":  "fe",
+                        "title":  "前端框架",
+                        "parent":  "dev",
+                        "count":  23,
+                        "open":  false
+                    },
+                    {
+                        "id":  "tools",
+                        "title":  "工具链",
+                        "parent":  "dev",
+                        "count":  18,
+                        "open":  false
+                    },
+                    {
+                        "id":  "ds",
+                        "title":  "设计系统",
+                        "parent":  "dev",
+                        "count":  13,
+                        "open":  false
+                    },
+                    {
+                        "id":  "design",
+                        "title":  "设计",
+                        "parent":  "bar",
+                        "count":  41,
+                        "open":  true
+                    },
+                    {
+                        "id":  "color",
+                        "title":  "配色",
+                        "parent":  "design",
+                        "count":  12,
+                        "open":  false
+                    },
+                    {
+                        "id":  "type",
+                        "title":  "字体",
+                        "parent":  "design",
+                        "count":  9,
+                        "open":  false
+                    },
+                    {
+                        "id":  "read",
+                        "title":  "稍后读",
+                        "parent":  "bar",
+                        "count":  67,
+                        "open":  false
+                    },
+                    {
+                        "id":  "other",
+                        "title":  "其他书签",
+                        "parent":  "bar",
+                        "count":  89,
+                        "open":  false
+                    }
+                ],
+    "bookmarks":  [
+                      {
+                          "id":  "b01",
+                          "title":  "Svelte 5 文档：Runes 响应式",
+                          "url":  "svelte.dev/docs/svelte/what-are-runes",
+                          "folder":  "开发 / 前端框架",
+                          "added":  "3 天前",
+                          "letter":  "S",
+                          "tone":  "a",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b02",
+                          "title":  "WXT — 下一代浏览器扩展框架",
+                          "url":  "wxt.dev/guide/essentials",
+                          "folder":  "开发 / 工具链",
+                          "added":  "1 周前",
+                          "letter":  "W",
+                          "tone":  "b",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b03",
+                          "title":  "MDN：Web Extension API 参考",
+                          "url":  "developer.mozilla.org/zh-CN/docs/Mozilla/Add-ons",
+                          "folder":  "开发",
+                          "added":  "2 周前",
+                          "letter":  "M",
+                          "tone":  "d",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b04",
+                          "title":  "Radix Colors — 高质量配色尺度",
+                          "url":  "radix-ui.com/colors",
+                          "folder":  "设计 / 配色",
+                          "added":  "3 周前",
+                          "letter":  "R",
+                          "tone":  "e",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b05",
+                          "title":  "Tabler Icons：开源线性图标集",
+                          "url":  "tabler.io/icons",
+                          "folder":  "设计",
+                          "added":  "1 个月前",
+                          "letter":  "T",
+                          "tone":  "b",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b06",
+                          "title":  "Bun 运行时文档",
+                          "url":  "bun.sh/docs",
+                          "folder":  "开发 / 工具链",
+                          "added":  "1 个月前",
+                          "letter":  "B",
+                          "tone":  "c",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b07",
+                          "title":  "Vite 6 迁移指南",
+                          "url":  "vite.dev/guide/migration",
+                          "folder":  "开发 / 工具链",
+                          "added":  "1 个月前",
+                          "letter":  "V",
+                          "tone":  "e",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b08",
+                          "title":  "WebDAV 协议 RFC 4918（中文摘要）",
+                          "url":  "rfc-editor.org/rfc/rfc4918",
+                          "folder":  "开发",
+                          "added":  "2 个月前",
+                          "letter":  "R",
+                          "tone":  "d",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b09",
+                          "title":  "TypeScript 严格模式踩坑记录",
+                          "url":  "typescriptlang.org/tsconfig#strict",
+                          "folder":  "开发",
+                          "added":  "2 个月前",
+                          "letter":  "T",
+                          "tone":  "a",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b10",
+                          "title":  "Figma：桌面端信息密度标尺",
+                          "url":  "figma.com/community/file/1430218",
+                          "folder":  "设计",
+                          "added":  "3 个月前",
+                          "letter":  "F",
+                          "tone":  "c",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b11",
+                          "title":  "字体：思源黑体与它的替代方案",
+                          "url":  "github.com/adobe-fonts/source-han-sans",
+                          "folder":  "设计 / 字体",
+                          "added":  "4 个月前",
+                          "letter":  "F",
+                          "tone":  "b",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b12",
+                          "title":  "Chrome 扩展 Manifest V3 官方清单",
+                          "url":  "developer.chrome.com/docs/extensions",
+                          "folder":  "开发",
+                          "added":  "5 个月前",
+                          "letter":  "C",
+                          "tone":  "d",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b13",
+                          "title":  "npm 包体积分析工具 bundle-phobia",
+                          "url":  "bundlephobia.com",
+                          "folder":  "开发 / 工具链",
+                          "added":  "6 个月前",
+                          "letter":  "N",
+                          "tone":  "e",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b14",
+                          "title":  "Rollup 插件开发手册",
+                          "url":  "rollupjs.org/plugin-development",
+                          "folder":  "开发 / 工具链",
+                          "added":  "7 个月前",
+                          "letter":  "R",
+                          "tone":  "c",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b15",
+                          "title":  "CSS 容器查询实战",
+                          "url":  "web.dev/articles/cq-stable",
+                          "folder":  "开发 / 前端框架",
+                          "added":  "8 个月前",
+                          "letter":  "C",
+                          "tone":  "a",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b16",
+                          "title":  "Diff 算法：最长公共子序列的可视化",
+                          "url":  "blog.jezhumble.com/diff",
+                          "folder":  "其他书签",
+                          "added":  "9 个月前",
+                          "letter":  "D",
+                          "tone":  "b",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b17",
+                          "title":  "可访问性：对比度计算器",
+                          "url":  "webaim.org/resources/contrastchecker",
+                          "folder":  "设计",
+                          "added":  "10 个月前",
+                          "letter":  "C",
+                          "tone":  "d",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      },
+                      {
+                          "id":  "b18",
+                          "title":  "坚果云 WebDAV 使用说明",
+                          "url":  "help.jianguoyun.com/webdav",
+                          "folder":  "其他书签",
+                          "added":  "1 年前",
+                          "letter":  "J",
+                          "tone":  "c",
+                          "picked":  false,
+                          "checked":  "",
+                          "status":  "idle"
+                      }
+                  ],
+    "stats":  {
+                  "total":  412,
+                  "folders":  29
+              },
+    "agent":  {
+                  "model":  "deepseek-chat",
+                  "ranAt":  "12 月 8 日 16:48",
+                  "sent":  40,
+                  "pending":  186,
+                  "batch":  40,
+                  "rejected":  1,
+                  "applied":  0,
+                  "newFolderNames":  [
+
+                                     ]
+              },
+    "suggestions":  [
+                        {
+                            "id":  "s1",
+                            "bookmark":  "b01",
+                            "title":  "Svelte 5 文档：Runes 响应式",
+                            "from":  "书签栏",
+                            "to":  "开发 / 前端框架",
+                            "confidence":  94,
+                            "level":  "high",
+                            "action":  "move",
+                            "newFolder":  "",
+                            "reason":  "标题与「前端框架」子目录里已有的框架文档同类",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "S",
+                            "tone":  "a",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "94%"
+                        },
+                        {
+                            "id":  "s2",
+                            "bookmark":  "b02",
+                            "title":  "WXT — 下一代浏览器扩展框架",
+                            "from":  "书签栏",
+                            "to":  "开发 / 工具链",
+                            "confidence":  91,
+                            "level":  "high",
+                            "action":  "move",
+                            "newFolder":  "",
+                            "reason":  "属于构建工具，和 Vite / Rollup 放在一起",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "W",
+                            "tone":  "d",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "91%"
+                        },
+                        {
+                            "id":  "s3",
+                            "bookmark":  "b06",
+                            "title":  "Bun 运行时文档",
+                            "from":  "稍后读",
+                            "to":  "开发 / 工具链",
+                            "confidence":  89,
+                            "level":  "high",
+                            "action":  "move",
+                            "newFolder":  "",
+                            "reason":  "运行时文档，反复查的工具类",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "B",
+                            "tone":  "c",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "89%"
+                        },
+                        {
+                            "id":  "s4",
+                            "bookmark":  "b04",
+                            "title":  "Radix Colors — 高质量配色尺度",
+                            "from":  "书签栏",
+                            "to":  "设计 / 配色",
+                            "confidence":  88,
+                            "level":  "high",
+                            "action":  "move",
+                            "newFolder":  "",
+                            "reason":  "配色工具，目录里已有同类",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "R",
+                            "tone":  "e",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "88%"
+                        },
+                        {
+                            "id":  "s5",
+                            "bookmark":  "b05",
+                            "title":  "Tabler Icons：开源线性图标集",
+                            "from":  "其他书签",
+                            "to":  "设计 / 图标",
+                            "confidence":  86,
+                            "level":  "high",
+                            "action":  "new-folder",
+                            "newFolder":  "图标",
+                            "reason":  "图标资源没有对应目录，建议新开一个",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "T",
+                            "tone":  "b",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "86%"
+                        },
+                        {
+                            "id":  "s6",
+                            "bookmark":  "s6",
+                            "title":  "Lucide 图标仓库",
+                            "from":  "其他书签",
+                            "to":  "设计 / 图标",
+                            "confidence":  84,
+                            "level":  "high",
+                            "action":  "new-folder",
+                            "newFolder":  "图标",
+                            "reason":  "同上，与 Tabler 同目录",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "L",
+                            "tone":  "a",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "84%"
+                        },
+                        {
+                            "id":  "s7",
+                            "bookmark":  "b15",
+                            "title":  "CSS 容器查询实战",
+                            "from":  "其他书签",
+                            "to":  "开发 / 前端框架",
+                            "confidence":  61,
+                            "level":  "low",
+                            "action":  "move",
+                            "newFolder":  "",
+                            "reason":  "偏教程，可能更适合留在稍后读",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "C",
+                            "tone":  "d",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "61%"
+                        },
+                        {
+                            "id":  "s8",
+                            "bookmark":  "b18",
+                            "title":  "坚果云 WebDAV 使用说明",
+                            "from":  "其他书签",
+                            "to":  "开发 / 同步",
+                            "confidence":  80,
+                            "level":  "high",
+                            "action":  "new-folder",
+                            "newFolder":  "同步",
+                            "reason":  "WebDAV 相关条目不足以单独成目录，置信度中等",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "坚",
+                            "tone":  "c",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "80%"
+                        },
+                        {
+                            "id":  "s9",
+                            "bookmark":  "b11",
+                            "title":  "字体：思源黑体与它的替代方案",
+                            "from":  "设计",
+                            "to":  "设计 / 字体",
+                            "confidence":  58,
+                            "level":  "low",
+                            "action":  "move",
+                            "newFolder":  "",
+                            "reason":  "已经在「设计」下，只是没有进子目录",
+                            "picked":  true,
+                            "status":  "selected",
+                            "initial":  "字",
+                            "tone":  "e",
+                            "checked":  "checked",
+                            "rowState":  "on",
+                            "conf":  "58%"
+                        },
+                        {
+                            "id":  "s10",
+                            "bookmark":  "b03",
+                            "title":  "MDN：Web Extension API 参考",
+                            "from":  "开发",
+                            "to":  "开发",
+                            "confidence":  76,
+                            "level":  "high",
+                            "action":  "keep",
+                            "newFolder":  "",
+                            "reason":  "位置合理，不建议移动",
+                            "picked":  false,
+                            "status":  "idle",
+                            "initial":  "M",
+                            "tone":  "b",
+                            "checked":  "",
+                            "rowState":  "idle",
+                            "conf":  "76%"
+                        },
+                        {
+                            "id":  "s11",
+                            "bookmark":  "b08",
+                            "title":  "WebDAV 协议 RFC 4918（中文摘要）",
+                            "from":  "开发",
+                            "to":  "开发",
+                            "confidence":  72,
+                            "level":  "high",
+                            "action":  "keep",
+                            "newFolder":  "",
+                            "reason":  "位置合理，不建议移动",
+                            "picked":  false,
+                            "status":  "idle",
+                            "initial":  "W",
+                            "tone":  "b",
+                            "checked":  "",
+                            "rowState":  "idle",
+                            "conf":  "72%"
+                        }
+                    ],
+    "importFile":  {
+                       "name":  "bookmarks_12_8_26.html",
+                       "total":  244,
+                       "folders":  19,
+                       "dups":  26,
+                       "changed":  9
+                   },
+    "importRows":  [
+                       {
+                           "id":  "i1",
+                           "kind":  "folder",
+                           "title":  "书签栏",
+                           "domain":  "",
+                           "count":  112,
+                           "depth":  0,
+                           "checked":  true,
+                           "status":  "ok",
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "checked",
+                           "folderIcon":  "show",
+                           "favIcon":  "",
+                           "tone":  "",
+                           "initial":  "书"
+                       },
+                       {
+                           "id":  "i2",
+                           "kind":  "folder",
+                           "title":  "开发",
+                           "domain":  "",
+                           "count":  48,
+                           "depth":  1,
+                           "checked":  true,
+                           "status":  "ok",
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "checked",
+                           "folderIcon":  "show",
+                           "favIcon":  "",
+                           "tone":  "",
+                           "initial":  "开"
+                       },
+                       {
+                           "id":  "i3",
+                           "kind":  "bookmark",
+                           "title":  "Svelte 5 文档：Runes 响应式",
+                           "domain":  "svelte.dev",
+                           "count":  "",
+                           "depth":  2,
+                           "checked":  "",
+                           "status":  "ok",
+                           "letter":  "S",
+                           "picked":  false,
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "",
+                           "folderIcon":  "",
+                           "favIcon":  "show",
+                           "tone":  "a",
+                           "initial":  "S"
+                       },
+                       {
+                           "id":  "i4",
+                           "kind":  "bookmark",
+                           "title":  "WXT — 下一代浏览器扩展框架",
+                           "domain":  "wxt.dev",
+                           "count":  "",
+                           "depth":  2,
+                           "checked":  "",
+                           "status":  "same",
+                           "letter":  "W",
+                           "picked":  false,
+                           "rowState":  "same",
+                           "badge":  "已存在 · 同夹",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "",
+                           "folderIcon":  "",
+                           "favIcon":  "show",
+                           "tone":  "d",
+                           "initial":  "W"
+                       },
+                       {
+                           "id":  "i5",
+                           "kind":  "bookmark",
+                           "title":  "Vite 官方文档（中文）",
+                           "domain":  "cn.vite.dev",
+                           "count":  "",
+                           "depth":  2,
+                           "checked":  "",
+                           "status":  "title",
+                           "letter":  "V",
+                           "picked":  false,
+                           "rowState":  "title",
+                           "badge":  "标题不同",
+                           "badgeClass":  "tag tag-warn",
+                           "checkedAttr":  "",
+                           "folderIcon":  "",
+                           "favIcon":  "show",
+                           "tone":  "c",
+                           "initial":  "V"
+                       },
+                       {
+                           "id":  "i6",
+                           "kind":  "bookmark",
+                           "title":  "Radix Colors — 高质量配色尺度",
+                           "domain":  "radix-ui.com",
+                           "count":  "",
+                           "depth":  2,
+                           "checked":  "",
+                           "status":  "ok",
+                           "letter":  "R",
+                           "picked":  false,
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "",
+                           "folderIcon":  "",
+                           "favIcon":  "show",
+                           "tone":  "e",
+                           "initial":  "R"
+                       },
+                       {
+                           "id":  "i7",
+                           "kind":  "folder",
+                           "title":  "稍后读",
+                           "domain":  "",
+                           "count":  64,
+                           "depth":  1,
+                           "checked":  true,
+                           "status":  "ok",
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "checked",
+                           "folderIcon":  "show",
+                           "favIcon":  "",
+                           "tone":  "",
+                           "initial":  "稍"
+                       },
+                       {
+                           "id":  "i8",
+                           "kind":  "bookmark",
+                           "title":  "Diff 算法：最长公共子序列的可视化",
+                           "domain":  "blog.jezhumble.com",
+                           "count":  "",
+                           "depth":  2,
+                           "checked":  "",
+                           "status":  "ok",
+                           "letter":  "D",
+                           "picked":  false,
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "",
+                           "folderIcon":  "",
+                           "favIcon":  "show",
+                           "tone":  "c",
+                           "initial":  "D"
+                       },
+                       {
+                           "id":  "i9",
+                           "kind":  "bookmark",
+                           "title":  "大列表虚拟滚动实测",
+                           "domain":  "web.dev",
+                           "count":  "",
+                           "depth":  2,
+                           "checked":  "",
+                           "status":  "other",
+                           "letter":  "H",
+                           "picked":  false,
+                           "rowState":  "other",
+                           "badge":  "已存在 · 异夹",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "",
+                           "folderIcon":  "",
+                           "favIcon":  "show",
+                           "tone":  "e",
+                           "initial":  "大"
+                       },
+                       {
+                           "id":  "i10",
+                           "kind":  "folder",
+                           "title":  "其他书签",
+                           "domain":  "",
+                           "count":  132,
+                           "depth":  0,
+                           "checked":  true,
+                           "status":  "ok",
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "checked",
+                           "folderIcon":  "show",
+                           "favIcon":  "",
+                           "tone":  "",
+                           "initial":  "其"
+                       },
+                       {
+                           "id":  "i11",
+                           "kind":  "bookmark",
+                           "title":  "为什么我们放弃了 Redux",
+                           "domain":  "youtube.com",
+                           "count":  "",
+                           "depth":  1,
+                           "checked":  "",
+                           "status":  "ok",
+                           "letter":  "Y",
+                           "picked":  false,
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "",
+                           "folderIcon":  "",
+                           "favIcon":  "show",
+                           "tone":  "a",
+                           "initial":  "为"
+                       },
+                       {
+                           "id":  "i12",
+                           "kind":  "bookmark",
+                           "title":  "如何读懂一份技术方案（知乎）",
+                           "domain":  "zhihu.com",
+                           "count":  "",
+                           "depth":  1,
+                           "checked":  "",
+                           "status":  "ok",
+                           "letter":  "Z",
+                           "picked":  false,
+                           "rowState":  "ok",
+                           "badge":  "",
+                           "badgeClass":  "tag tag-neutral",
+                           "checkedAttr":  "",
+                           "folderIcon":  "",
+                           "favIcon":  "show",
+                           "tone":  "c",
+                           "initial":  "如"
+                       }
+                   ],
+    "importState":  {
+                        "parsed":  true,
+                        "file":  "bookmarks_12_8_26.html",
+                        "preserve":  true,
+                        "targetFolder":  "bar",
+                        "filter":  "all",
+                        "domainFilter":  "",
+                        "phase":  "review",
+                        "result":  {
+                                       "bookmarks":  218,
+                                       "folders":  19,
+                                       "skipped":  26
+                                   },
+                        "selected":  218,
+                        "selectedText":  "218",
+                        "importLabel":  "导入选中的 218 条",
+                        "summaryText":  "共 244 条书签 · 已选 218"
+                    },
+    "sync":  {
+                 "url":  "https://dav.jianguoyun.com/dav/pockmark/",
+                 "username":  "hanes@example.com",
+                 "password":  "app-password",
+                 "interval":  30,
+                 "provider":  "坚果云",
+                 "lastOk":  "4 分钟前",
+                 "status":  "ok",
+                 "code":  "",
+                 "message":  "",
+                 "attempts":  0,
+                 "retryIn":  "",
+                 "localChanges":  12,
+                 "remoteChanges":  8,
+                 "remoteDevice":  "MacBook Air",
+                 "lastWrite":  "16:48",
+                 "remoteWrite":  "16:44",
+                 "showDiff":  false
+             },
+    "agentConfig":  {
+                        "baseUrl":  "https://api.deepseek.com/v1",
+                        "apiKey":  "sk-placeholder-key",
+                        "model":  "deepseek-chat",
+                        "batch":  40,
+                        "saved":  false
+                    },
+    "capture":  {
+                    "host":  "developer.mozilla.org",
+                    "letter":  "M",
+                    "title":  "Web Extension API 参考 · MDN（中文）",
+                    "target":  "开发 / 前端框架",
+                    "recent":  [
+                                   "开发 / 前端框架",
+                                   "开发 / 工具链",
+                                   "稍后读",
+                                   "设计 / 配色"
+                               ],
+                    "saved":  false
+                },
+    "toast":  "",
+    "gridColumns":  [
+                        {
+                            "key":  "fe",
+                            "name":  "前端框架",
+                            "count":  23,
+                            "more":  "还有 17 个",
+                            "items":  [
+                                          {
+                                              "title":  "Svelte 5 文档",
+                                              "initial":  "S"
+                                          },
+                                          {
+                                              "title":  "React 19 新增特性",
+                                              "initial":  "R"
+                                          },
+                                          {
+                                              "title":  "Vue 3.5 变更",
+                                              "initial":  "V"
+                                          },
+                                          {
+                                              "title":  "Astro 群岛架构",
+                                              "initial":  "A"
+                                          },
+                                          {
+                                              "title":  "Qwik 可恢复性原理",
+                                              "initial":  "Q"
+                                          },
+                                          {
+                                              "title":  "Solid 细粒度响应式",
+                                              "initial":  "S"
+                                          }
+                                      ]
+                        },
+                        {
+                            "key":  "tools",
+                            "name":  "工具链",
+                            "count":  18,
+                            "more":  "还有 13 个",
+                            "items":  [
+                                          {
+                                              "title":  "WXT 扩展框架",
+                                              "initial":  "W"
+                                          },
+                                          {
+                                              "title":  "Bun 运行时",
+                                              "initial":  "B"
+                                          },
+                                          {
+                                              "title":  "Vite 配置参考",
+                                              "initial":  "V"
+                                          },
+                                          {
+                                              "title":  "Rollup 插件手册",
+                                              "initial":  "R"
+                                          },
+                                          {
+                                              "title":  "esbuild 打包原理",
+                                              "initial":  "e"
+                                          }
+                                      ]
+                        },
+                        {
+                            "key":  "color",
+                            "name":  "配色",
+                            "count":  12,
+                            "more":  "还有 7 个",
+                            "items":  [
+                                          {
+                                              "title":  "Radix Colors",
+                                              "initial":  "R"
+                                          },
+                                          {
+                                              "title":  "对比度计算器",
+                                              "initial":  "对"
+                                          },
+                                          {
+                                              "title":  "OKLCH 调色指南",
+                                              "initial":  "O"
+                                          },
+                                          {
+                                              "title":  "Pigment 配色工具",
+                                              "initial":  "P"
+                                          },
+                                          {
+                                              "title":  "Coolors 语义色板",
+                                              "initial":  "C"
+                                          }
+                                      ]
+                        },
+                        {
+                            "key":  "ds",
+                            "name":  "设计系统",
+                            "count":  13,
+                            "more":  "还有 9 个",
+                            "items":  [
+                                          {
+                                              "title":  "Material 3 令牌",
+                                              "initial":  "M"
+                                          },
+                                          {
+                                              "title":  "Atlassian 设计系统",
+                                              "initial":  "A"
+                                          },
+                                          {
+                                              "title":  "Primer 组件规范",
+                                              "initial":  "P"
+                                          },
+                                          {
+                                              "title":  "Carbon 数据密度",
+                                              "initial":  "C"
+                                          }
+                                      ]
+                        },
+                        {
+                            "key":  "type",
+                            "name":  "字体",
+                            "count":  9,
+                            "more":  "还有 5 个",
+                            "items":  [
+                                          {
+                                              "title":  "思源黑体",
+                                              "initial":  "思"
+                                          },
+                                          {
+                                              "title":  "Inter 字体变量版",
+                                              "initial":  "I"
+                                          },
+                                          {
+                                              "title":  "HarmonyOS Sans",
+                                              "initial":  "H"
+                                          },
+                                          {
+                                              "title":  "JetBrains Mono",
+                                              "initial":  "J"
+                                          }
+                                      ]
+                        },
+                        {
+                            "key":  "other",
+                            "name":  "文档与规范",
+                            "count":  16,
+                            "more":  "还有 12 个",
+                            "items":  [
+                                          {
+                                              "title":  "MDN Web 扩展",
+                                              "initial":  "M"
+                                          },
+                                          {
+                                              "title":  "RFC 4918 WebDAV",
+                                              "initial":  "R"
+                                          },
+                                          {
+                                              "title":  "Chrome 扩展清单",
+                                              "initial":  "C"
+                                          },
+                                          {
+                                              "title":  "TypeScript 严格模式",
+                                              "initial":  "T"
+                                          }
+                                      ]
+                        },
+                        {
+                            "key":  "read",
+                            "name":  "稍后读",
+                            "count":  67,
+                            "more":  "还有 63 个",
+                            "items":  [
+                                          {
+                                              "title":  "Diff 算法可视化",
+                                              "initial":  "D"
+                                          },
+                                          {
+                                              "title":  "为什么要写可撤销的操作",
+                                              "initial":  "为"
+                                          },
+                                          {
+                                              "title":  "Service Worker 生命周期",
+                                              "initial":  "S"
+                                          },
+                                          {
+                                              "title":  "大列表虚拟滚动实测",
+                                              "initial":  "大"
+                                          }
+                                      ]
+                        }
+                    ],
+    "gridOrder":  [
+                      "fe",
+                      "tools",
+                      "color",
+                      "ds",
+                      "type",
+                      "other",
+                      "read"
+                  ],
+    "gridThemes":  [
+                       "a",
+                       "d",
+                       "e",
+                       "a",
+                       "c",
+                       "d",
+                       "c"
+                   ],
+    "sugHint":  "",
+    "menu":  {
+                 "open":  false,
+                 "title":  "",
+                 "x":  0,
+                 "y":  0,
+                 "items":  [
+
+                           ]
+             },
+    "syncDiff":  [
+                     {
+                         "id":  "d1",
+                         "device":  "local",
+                         "kind":  "移动",
+                         "what":  "「Svelte 5 文档」书签栏 → 开发 / 前端框架",
+                         "at":  "16:48",
+                         "pick":  false,
+                         "who":  "本地"
+                     },
+                     {
+                         "id":  "d2",
+                         "device":  "local",
+                         "kind":  "新建",
+                         "what":  "文件夹「图标」",
+                         "at":  "16:48",
+                         "pick":  false,
+                         "who":  "本地"
+                     },
+                     {
+                         "id":  "d3",
+                         "device":  "local",
+                         "kind":  "删除",
+                         "what":  "「Pinmark 旧仓库」",
+                         "at":  "16:47",
+                         "pick":  false,
+                         "who":  "本地"
+                     },
+                     {
+                         "id":  "d4",
+                         "device":  "remote",
+                         "kind":  "移动",
+                         "what":  "「Bun 运行时」工具链 → 稍后读",
+                         "at":  "16:44",
+                         "pick":  false,
+                         "who":  "远端"
+                     },
+                     {
+                         "id":  "d5",
+                         "device":  "remote",
+                         "kind":  "改名",
+                         "what":  "「前端」→「前端框架」",
+                         "at":  "16:43",
+                         "pick":  false,
+                         "who":  "远端"
+                     },
+                     {
+                         "id":  "d6",
+                         "device":  "remote",
+                         "kind":  "新建",
+                         "what":  "文件夹「同步」",
+                         "at":  "16:41",
+                         "pick":  false,
+                         "who":  "远端"
+                     }
+                 ]
+}

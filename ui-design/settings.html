@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:已配置, unconfigured:还没配置, failed:同步失败, conflict:冲突箱">
+<title>同步设置 · Pockmark</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="hit.css">
+<style>
+  /* 设置页 = 左侧分组导航 + 右侧表单（桌面软件的规矩，不用一屏一个表单） */
+  .settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); height: 100%; min-height: 0; }
+  .set-nav { border-right: 1px solid var(--color-line); padding: var(--space-3) var(--space-2); background: var(--color-surface-2); }
+  .set-nav a {
+    display: flex; align-items: center; gap: var(--space-2);
+    height: 30px; padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-muted); font-size: var(--text-md);
+  }
+  .set-nav a:hover { background: var(--color-surface-3); color: var(--color-text); }
+  .set-nav a.is-active { background: var(--color-surface); color: var(--color-text); font-weight: 500; box-shadow: var(--shadow-sm); }
+  .set-nav .group { margin: var(--space-3) 0 var(--space-1); padding: 0 var(--space-3); color: var(--color-muted); font: 600 var(--text-xs)/1.4 var(--font-sans); letter-spacing: .02em; }
+
+  .set-body { overflow: auto; padding: var(--space-5); }
+  .set-inner { max-width: 620px; display: grid; gap: var(--space-5); }
+
+  .field { display: grid; gap: var(--space-1); }
+  .field > label, .field > .label { color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; }
+  .field .hint { color: var(--color-muted); font-size: var(--text-sm); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+
+  /* 一组字段收进一张卡，卡里用缩进到文字左缘的细线分开 —— 不拆成一堆小卡 */
+  .group-card { border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden; }
+  .group-card > header { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-line); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .group-card > header h2 { font: 600 var(--text-md)/1.3 var(--font-display); }
+  .group-card > header p { color: var(--color-muted); font-size: var(--text-sm); margin-top: 2px; }
+  .group-card > .rows { padding: var(--space-4); display: grid; gap: var(--space-3); }
+  .group-card > .foot {
+    display: flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface-2);
+  }
+  .group-card > .foot .note { margin-left: auto; color: var(--color-muted); font-size: var(--text-sm); }
+
+  .status-chip { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); }
+  .status-chip .dot { width: 6px; height: 6px; border-radius: var(--radius-full); background: currentColor; }
+  .status-chip.ok { color: var(--color-success); }
+  .status-chip.warn { color: var(--color-warning); }
+  .status-chip.bad { color: var(--color-danger); }
+
+  /* 间隔选择：分段控件，选项固定五个，不给用户填任意数字 */
+  .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-3); width: fit-content; }
+  .seg button { height: 26px; padding: 0 var(--space-3); border-radius: var(--radius-sm); color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; }
+  .seg button:hover { color: var(--color-text); }
+  .seg button.is-on { background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); }
+
+  /* 失败面板：错误码 + 人话 + 最后成功时间 + 下一步（设计文档 S04） */
+  .fail {
+    display: grid; gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--color-danger-soft);
+    border: 1px solid color-mix(in oklab, var(--color-danger) 24%, transparent);
+  }
+  .fail-top { display: flex; align-items: flex-start; gap: var(--space-3); }
+  .fail-top .icon { color: var(--color-danger); margin-top: 2px; }
+  .fail h3 { font: 600 var(--text-md)/1.3 var(--font-display); color: var(--color-text); }
+  .fail p { color: var(--color-text); font-size: var(--text-sm); margin-top: var(--space-1); line-height: 1.6; }
+  .fail code { font-family: var(--font-mono); font-size: var(--text-xs); padding: 1px 5px; border-radius: var(--radius-sm); background: rgb(255 255 255 / .7); color: var(--color-danger); }
+  .fail-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  .fail-facts div { padding: var(--space-2); border-radius: var(--radius-md); background: rgb(255 255 255 / .7); }
+  .fail-facts dt { color: var(--color-muted); font-size: var(--text-xs); }
+  .fail-facts dd { margin: 2px 0 0; color: var(--color-text); font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* 冲突箱：两台设备都改过，谁都不静默覆盖 */
+  .conflict {
+    display: grid; gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--color-warning-soft);
+    border: 1px solid color-mix(in oklab, var(--color-warning) 26%, transparent);
+  }
+  .conflict h3 { font: 600 var(--text-md)/1.3 var(--font-display); }
+  .conflict p { color: var(--color-text); font-size: var(--text-sm); margin-top: var(--space-1); }
+  .conflict-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  .conflict-pair > div { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-line); }
+  .conflict-pair h4 { color: var(--color-muted); font: 600 var(--text-xs)/1.4 var(--font-sans); letter-spacing: .02em; }
+  .conflict-pair .big { font: 600 var(--text-lg)/1.4 var(--font-display); font-variant-numeric: tabular-nums; }
+  .conflict-pair .sub { color: var(--color-muted); font-size: var(--text-sm); }
+  .conflict .actions { display: flex; gap: var(--space-2); }
+
+  /* 凭据说明：密码只在本机 */
+  .secret-note { display: flex; align-items: center; gap: var(--space-2); color: var(--color-muted); font-size: var(--text-sm); }
+  .secret-note .icon { color: var(--color-success); }
+
+  /* 冲突明细：逐条列出两边各自的改动，勾一条就是"我要保留它" */
+  .diff-open { display: grid; gap: var(--space-2); }
+  .diff-list { display: grid; gap: 1px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-line); overflow: hidden; }
+  .diff-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    font-size: var(--text-sm);
+  }
+  .diff-item .who { flex: none; width: 72px; color: var(--color-faint); font-size: var(--text-xs); }
+  .diff-item .kind { flex: none; padding: 0 6px; border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: 500; }
+  .diff-item .kind[data-k="移动"] { background: var(--color-primary-soft); color: var(--color-primary-hover); }
+  .diff-item .kind[data-k="新建"] { background: var(--color-success-soft); color: var(--color-success); }
+  .diff-item .kind[data-k="删除"] { background: var(--color-danger-soft); color: var(--color-danger); }
+  .diff-item .kind[data-k="改名"] { background: var(--color-warning-soft); color: var(--color-warning); }
+  .diff-item .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .diff-item .at { flex: none; color: var(--color-faint); font-variant-numeric: tabular-nums; }
+  .diff-foot { display: flex; align-items: center; gap: var(--space-2); color: var(--color-muted); font-size: var(--text-sm); }
+
+  /* ---- 状态 ---- */
+  .only-on { display: none; }
+  /* 失败面板与冲突箱由 sync.status 决定显隐（data-mock-show），这里不再用 .only-* 包一层 */
+  .only-unconfigured { display: none; }
+</style>
+</head>
+<body>
+<div class="window">
+
+  <c-topbar active="settings" placeholder="搜索标题或网址…" count="412 个书签" />
+
+  <div class="body" style="grid-template-columns:1fr">
+    <main class="main">
+      <div class="toolbar">
+        <div class="toolbar-lead">
+          <a class="btn btn-ghost" href="manager.html" style="min-height:24px;padding:0 var(--space-2);margin-left:calc(-1 * var(--space-2))">
+            <svg class="icon icon-sm" style="transform:rotate(180deg)"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+            管理器
+          </a>
+          <h1 class="page-title">设置</h1>
+        </div>
+        <div class="toolbar-actions">
+          <span class="status-chip" data-mock-attr="class: sync.status == 'ok' ? 'status-chip ok' : sync.status == 'failed' ? 'status-chip bad' : 'status-chip warn'"><span class="dot"></span><span data-mock-text="sync.status == 'ok' ? '已连接 · ' + sync.provider : sync.status == 'failed' ? '同步失败' : '待处理'"></span></span>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="settings">
+          <nav class="set-nav" aria-label="设置分组">
+            <div class="group">同步</div>
+            <a class="is-active" href="#"><svg class="icon"><use href="icons.svg#ic-tabler-cloud-outline"></use></svg>WebDAV</a>
+            <a href="#"><svg class="icon"><use href="icons.svg#ic-tabler-alert-triangle-outline"></use></svg>冲突箱<span class="tag tag-warn" style="margin-left:auto">3</span></a>
+            <div class="group">整理</div>
+            <a href="#"><svg class="icon"><use href="icons.svg#ic-tabler-list-check-outline"></use></svg>AI 整理</a>
+            <div class="group">其他</div>
+            <a href="import.html"><svg class="icon"><use href="icons.svg#ic-tabler-upload-outline"></use></svg>导入与导出</a>
+            <a href="#"><svg class="icon"><use href="icons.svg#ic-tabler-key-outline"></use></svg>快捷键</a>
+          </nav>
+
+          <div class="set-body">
+            <div class="set-inner">
+
+              <section class="group-card">
+                <header>
+                  <div>
+                    <h2>WebDAV 同步</h2>
+                    <p>书签同步到你自己的服务器。浏览器始终是唯一真相。</p>
+                  </div>
+                  <span class="status-chip" data-mock-attr="class: sync.status == 'ok' ? 'status-chip ok' : 'status-chip warn'"><span class="dot"></span><span data-mock-text="sync.status == 'ok' ? '可写' : '待确认'"></span></span>
+                </header>
+                <div class="rows">
+                  <div class="field">
+                    <label for="dav-url">WebDAV 地址</label>
+                    <input class="input" id="dav-url" type="url" value="https://dav.jianguoyun.com/dav/pockmark/">
+                    <span class="hint">坚果云请填应用密码；Nextcloud 形如 https://host/remote.php/dav/files/&lt;用户&gt;/pockmark/</span>
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="dav-user">账号</label>
+                      <input class="input" id="dav-user" type="text" value="hanes@example.com">
+                    </div>
+                    <div class="field">
+                      <label for="dav-pass">密码 / 应用密码</label>
+                      <input class="input" id="dav-pass" type="password" value="app-password">
+                    </div>
+                  </div>
+                  <div class="field">
+                    <span class="label">自动同步</span>
+                    <div class="seg" role="group" aria-label="自动同步间隔">
+                      <button type="button">关闭</button>
+                      <button type="button">15 分</button>
+                      <button type="button" class="is-on">30 分</button>
+                      <button type="button">1 小时</button>
+                      <button type="button">3 小时</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="foot">
+                  <button class="btn btn-primary" type="button">保存</button>
+                  <button class="btn" type="button" onclick="location.href='settings.html?state=failed'">连接测试</button>
+                  <button class="btn" type="button" onclick="location.href='settings.html?state=conflict'">立即同步</button>
+                  <span class="note">上次成功 4 分钟前</span>
+                </div>
+              </section>
+
+              <!-- 失败：错误码说人话 -->
+              <section class="fail" data-mock-show="sync.status == 'failed'">
+                <div class="fail-top">
+                  <svg class="icon"><use href="icons.svg#ic-tabler-alert-triangle-outline"></use></svg>
+                  <div>
+                    <h3>服务器无响应</h3>
+                    <p><code>UNREACHABLE</code> 请求在 10 秒内没有回来。检查网络，或者确认地址拼写没有错位。</p>
+                  </div>
+                </div>
+                <dl class="fail-facts">
+                  <div><dt>最后成功</dt><dd>4 分钟前</dd></div>
+                  <div><dt>连续失败</dt><dd>3 次</dd></div>
+                  <div><dt>下次自动重试</dt><dd>已退避到 15 分钟</dd></div>
+                </dl>
+                <div class="actions" style="display:flex;gap:var(--space-2)">
+                  <button class="btn" type="button" data-mock-set="sync.status = 'ok'; sync.lastOk = '刚刚'; toast = '重试成功，已同步'">重试</button>
+                  <button class="btn btn-ghost" type="button">打开日志</button>
+                  <span style="margin-left:auto;color:var(--color-muted);font-size:var(--text-sm)">本地书签没有被改动</span>
+                </div>
+              </section>
+
+              <!-- 冲突箱 -->
+              <section class="conflict" data-mock-show="sync.status == 'conflict'">
+                <div>
+                  <h3>本地与远端都改过</h3>
+                  <p>两台设备在 16:31 之后各写了一版。选一边保留，另一边会被覆盖；这一步不会静默发生。</p>
+                </div>
+                <div class="conflict-pair">
+                  <div>
+                    <h4>本地 · 这台设备</h4>
+                    <span class="big">12 项变更</span>
+                    <div class="sub">最后写入 16:48 · 5 条移动、7 条删除</div>
+                  </div>
+                  <div>
+                    <h4>远端 · 服务器</h4>
+                    <span class="big">8 项变更</span>
+                    <div class="sub">最后写入 16:44 · 来自 MacBook Air</div>
+                  </div>
+                </div>
+                <div class="actions">
+                  <button class="btn btn-primary" type="button" data-mock-set="sync.status = 'ok'; sync.lastOk = '刚刚'; toast = '已保留本地版本并覆盖远端'">保留本地</button>
+                  <button class="btn" type="button" data-mock-set="sync.status = 'ok'; sync.lastOk = '刚刚'; toast = '已保留远端版本，拉取 8 项'">保留远端</button>
+                  <button class="btn btn-ghost" type="button" data-mock-set="sync.showDiff = !sync.showDiff"><span data-mock-text="sync.showDiff ? '收起明细' : '先看看差在哪'"></span></button>
+                </div>
+                <div class="diff-open" id="conflict-diff" data-mock-show="sync.showDiff">
+                  <div class="diff-list" data-mock-each="d in syncDiff">
+                    <template>
+                      <label class="diff-item">
+                        <input class="check" type="checkbox" data-mock-attr="checked: d.pick" data-mock-set="d.pick = !d.pick">
+                        <span class="who" data-mock-text="d.who"></span>
+                        <span class="kind" data-mock-text="d.kind"></span>
+                        <span class="what" data-mock-text="d.what"></span>
+                        <span class="at" data-mock-text="d.at"></span>
+                      </label>
+                    </template>
+                  </div>
+                  <p class="diff-foot">
+                    <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-circle-check-outline"></use></svg>
+                    勾上的会照原样应用；没勾的被另一边的版本覆盖。这一步不会静默发生。
+                  </p>
+                </div>
+                <div style="display:none">
+                </div>
+              </section>
+
+              <section class="group-card">
+                <header>
+                  <div>
+                    <h2>AI 整理</h2>
+                    <p>OpenAI 兼容端点。换模型只改这一行地址。</p>
+                  </div>
+                  <span class="status-chip ok"><span class="dot"></span>已配置</span>
+                </header>
+                <div class="rows">
+                  <div class="field">
+                    <label for="ai-url">接口地址</label>
+                    <input class="input" id="ai-url" type="url" value="https://api.deepseek.com/v1">
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="ai-key">密钥</label>
+                      <input class="input" id="ai-key" type="password" value="sk-placeholder-key">
+                    </div>
+                    <div class="field">
+                      <label for="ai-model">模型</label>
+                      <input class="input" id="ai-model" type="text" value="deepseek-chat">
+                    </div>
+                  </div>
+                  <div class="field">
+                    <span class="label">单次整理的条目上限</span>
+                    <div class="seg" role="group" aria-label="条目上限">
+                      <button type="button">10 条</button>
+                      <button type="button" class="is-on">40 条</button>
+                      <button type="button">100 条</button>
+                      <button type="button">200 条</button>
+                    </div>
+                    <span class="hint">上限越小越便宜，也越不容易一次改错一大片。默认只发标题和地址，不读页面正文。</span>
+                  </div>
+                </div>
+                <div class="foot">
+                  <button class="btn btn-primary" type="button">保存</button>
+                  <span class="secret-note" style="margin-left:auto">
+                    <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-lock-outline"></use></svg>
+                    密钥只存在本机，不参与同步、不进日志
+                  </span>
+                </div>
+              </section>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="statusbar">
+    <span class="ok"><span class="dot"></span></span>
+    <span data-mock-text="'每 ' + sync.interval + ' 分钟自动同步'"></span>
+    <span class="spacer"></span>
+    <span>Pockmark v0.4.2 · 本地数据不经过我们的服务器</span>
+  </div>
+</div>
+
+<script>
+  // 同步状态机（落代码时对应 src/lib/sync 的 SyncState）：
+  // ok → 连接失败 → failed（显示错误码与退避）→ 重试或改配置回到 ok；两边都改过时进 conflict，选一边才继续。
+  // ?state=failed|conflict|unconfigured 只用来在演示时直接跳到某一态。
+  const preset = new URLSearchParams(location.search).get('state');
+  if (preset === 'failed') {
+    mock.set('sync.status', 'failed');
+    mock.set('sync.code', 'UNREACHABLE');
+  }
+  if (preset === 'conflict') mock.set('sync.status', 'conflict');
+  if (preset === 'unconfigured') mock.set('sync.interval', 0);
+
+  // 分段控件：点了就把选中的值写进数据（自动同步间隔 / 单次条数上限）
+  document.querySelectorAll('.seg').forEach((group) => {
+    group.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      group.querySelectorAll('button').forEach((item) => item.classList.remove('is-on'));
+      button.classList.add('is-on');
+      const minutes = parseInt(button.textContent, 10);
+      const isInterval = group.getAttribute('aria-label') === '自动同步间隔';
+      if (isInterval) {
+        mock.set('sync.interval', button.textContent.includes('关闭') ? 0 : button.textContent.includes('小时') ? minutes * 60 : minutes);
+      } else {
+        mock.set('agentConfig.batch', minutes);
+      }
+    });
+  });
+
+  // 保存 AI 配置：写回 mock 并给一条短暂反馈
+  document.querySelectorAll('.group-card .foot .btn-primary').forEach((button) => {
+    if (!button.textContent.includes('保存')) return;
+    button.addEventListener('click', () => {
+      mock.set('agentConfig.saved', true);
+      mock.set('toast', 'AI 配置已保存');
+    });
+  });
+
+  // 冲突明细里每种改动类型上色：data-mock-text 不会同步 data-k，渲染后按行写回。
+  function paintKinds() {
+    document.querySelectorAll('.diff-item').forEach((row) => {
+      const kind = row.querySelector('.kind')?.textContent?.trim() || '';
+      row.querySelector('.kind')?.setAttribute('data-k', kind);
+    });
+  }
+  if (typeof mock.on === 'function') mock.on(paintKinds);
+  document.addEventListener('DOMContentLoaded', paintKinds);
+  setTimeout(paintKinds, 0);
+</script>
+</body>
+</html>

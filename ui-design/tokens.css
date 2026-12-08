@@ -1,0 +1,118 @@
+/* Pockmark 设计变量（设计稿原型，2026-12）。
+ *
+ * 视觉基线沿用项目现有 src/styles/base.css 的配色（主色 #4a90d9、软灰页面、白表面、8px 圆角），
+ * 在这一版里把字号、间距、灰阶和动效补成了完整的挡位。风格：极简白 —— 大留白、细线分层、
+ * 主色只用于主按钮和选中态，层级主要靠灰阶深浅与字重。
+ * 未用的角色（--color-* 系列）保留自默认设计规范，方便对照。
+ */
+:root {
+  /* ---------- 颜色：按角色定义 ---------- */
+  --color-bg: #f5f6f8;          /* 页面底：比纯白灰一档，白色表面才浮得起来 */
+  --color-surface: #ffffff;     /* 卡片、侧栏、顶栏 */
+  --color-surface-2: #fafbfc;   /* 次一级表面：表头、分组底 */
+  --color-surface-3: #eef0f3;   /* 悬停底、分段控件槽 */
+  --color-text: #14171a;        /* 正文 */
+  --color-muted: #5f666e;       /* 次要文字（对白底 5.6:1） */
+  --color-faint: #6b727b;       /* 第三级：时间、计数（对白底 4.9:1，最深的一档灰，不再浅） */
+  --color-line: #e6e9ed;        /* 细分割线 */
+  --color-line-strong: #d3d8de; /* 输入框边、虚线框 */
+  --color-primary: #4a90d9;     /* 主色：主按钮、选中态、图标着色 */
+  --color-primary-solid: #2c67a4; /* 主按钮实底：#4a90d9 上放白字只有 3.3:1，实底压深到 5.2:1 */
+  --color-primary-ink: #ffffff; /* 主色上的文字 */
+  --color-primary-hover: #2f6aa8; /* 悬停、链接字色、次级强调 */
+  --color-primary-soft: #e9f2fc; /* 主色浅染：选中行、标签底 */
+  --color-primary-line: #c5dcf6;
+  --color-accent: #991b1b;      /* 点睛色，少用 */
+  --color-success: #1f7a45;
+  --color-success-soft: #e8f5ed;
+  --color-warning: #96590a;
+  --color-warning-soft: #fdf3e3;
+  --color-danger: #c02b2b;
+  --color-danger-soft: #fdecec;
+  --color-inverse-bg: #1b2126;  /* 提示条 / Toast */
+  --color-inverse-ink: #ffffff;
+
+  /* ---------- 字体 ---------- */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* ---------- 字号阶梯（12 / 13 / 15 / 17 / 22，比例克制；正文与说明最小 12px） ---------- */
+  --text-xs: 12px;    /* 角标、键盘提示、状态条 */
+  --text-sm: 12px;    /* 说明文字、元信息 */
+  --text-md: 13px;    /* 正文、列表标题（桌面密度） */
+  --text-lg: 15px;    /* 区块标题、页面内大数 */
+  --text-xl: 17px;    /* 页面标题 */
+  --text-2xl: 22px;   /* 弹窗标题、统计大数 */
+  --text-3xl: 28px;   /* 极少用：首次进入的大标题 */
+  --text-4xl: 40px;
+
+  /* ---------- 间距（4 / 8 的倍数） ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* ---------- 圆角（同类元素一致；嵌套时内圆角 = 外圆角 − 内边距） ---------- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 999px;
+
+  /* ---------- 阴影：只两层，宁可没有 ---------- */
+  --shadow-sm: 0 1px 2px rgb(16 24 32 / 0.04);
+  --shadow-md: 0 1px 2px rgb(16 24 32 / 0.04), 0 8px 24px -12px rgb(16 24 32 / 0.18);
+
+  /* ---------- 动效 ---------- */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-sheet: cubic-bezier(.32, .72, 0, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-sheet: 300ms;
+
+  /* ---------- 尺寸 ---------- */
+  --topbar-h: 52px;
+  --toolbar-h: 48px;
+  --rail-w: 232px;
+  --statusbar-h: 28px;
+}
+
+/* 深色版：三档由深到浅的表面色分层，主色稍提亮、稍降饱和 */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #14171b;
+  --color-surface: #1b1f24;
+  --color-surface-2: #20252b;
+  --color-surface-3: #272d34;
+  --color-text: #e8ebef;
+  --color-muted: #9aa3ad;
+  --color-faint: #8b95a0;
+  --color-line: #272d34;
+  --color-line-strong: #39414a;
+  --color-primary: #6aa9e8;
+  --color-primary-solid: #4f93d6;
+  --color-primary-ink: #0d1116;
+  --color-primary-hover: #9cc9f2;
+  --color-primary-soft: #1d2b3b;
+  --color-primary-line: #2f4460;
+  --color-success: #6cc290;
+  --color-success-soft: #17291f;
+  --color-warning: #e0ad63;
+  --color-warning-soft: #2b2317;
+  --color-danger: #ec8383;
+  --color-danger-soft: #2d1b1b;
+  --color-inverse-bg: #e8ebef;
+  --color-inverse-ink: #14171b;
+  --shadow-sm: none;
+  --shadow-md: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-sheet: 0ms; }
+}

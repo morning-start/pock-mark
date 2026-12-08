@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="review:已解析待导入">
+<title>导入书签 · Pockmark</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="hit.css">
+<style>
+  .page { max-width: 860px; margin: 0 auto; padding: var(--space-5) var(--space-5) 128px; }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-4); }
+  .page-head h1 { font: 600 var(--text-xl)/1.3 var(--font-display); letter-spacing: -0.02em; }
+  .page-head p { margin-top: var(--space-1); color: var(--color-muted); font-size: var(--text-md); }
+
+  /* 摘要条：一行说清"文档里有什么 + 会撞上什么"，不做三张统计卡 */
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    margin-bottom: var(--space-3);
+  }
+  .file-chip {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    height: 24px; padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-3);
+    color: var(--color-text);
+    font: 500 var(--text-sm)/1 var(--font-sans);
+  }
+  .file-chip .icon { color: var(--color-faint); }
+  .summary .sep { width: 1px; height: 16px; background: var(--color-line); }
+
+  /* 选项行：保留结构 + 导入到哪，跟摘要同一张卡，不另开一张 */
+  .options {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);
+    margin-left: auto;
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+  }
+  .switch { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; color: var(--color-text); }
+  .switch select { height: 26px; padding: 0 var(--space-2); border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); background: var(--color-surface); font-size: var(--text-sm); color: var(--color-text); }
+
+  /* 筛选行：README 承诺的"按域名 / 日期筛选后再批量勾选" */
+  .filters {
+    display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-line);
+    border-bottom: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .filters .filter-label { color: var(--color-muted); font-size: var(--text-xs); letter-spacing: .02em; }
+  .fchip {
+    display: inline-flex; align-items: center; gap: var(--space-1);
+    height: 24px; padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-surface);
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+  }
+  .fchip b { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fchip:hover { border-color: var(--color-primary); color: var(--color-primary-hover); }
+  .fchip.is-on { background: var(--color-primary-soft); border-color: var(--color-primary-line); color: var(--color-primary-hover); }
+  .filters .grow { flex: 1; }
+
+  /* 导入树 */
+  .tree {
+    border: 1px solid var(--color-line);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+  .trow {
+    display: flex; align-items: center; gap: var(--space-2);
+    height: 34px;
+    padding-right: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+    font-size: var(--text-md);
+  }
+  .trow:last-child { border-bottom: 0; }
+  .trow:hover { background: var(--color-surface-2); }
+  .trow.d1 { padding-left: var(--space-4); }
+  .trow.d2 { padding-left: var(--space-7); }
+  .trow.d3 { padding-left: 84px; }
+  .trow.folder { background: var(--color-surface-2); font-weight: 500; }
+  .trow .fav {
+    width: 18px; height: 18px; flex: none;
+    display: grid; place-items: center;
+    border-radius: var(--radius-sm);
+    font: 700 var(--text-xs)/1 var(--font-display);
+    background: var(--color-surface-3); color: var(--color-muted);
+    box-shadow: 0 0 0 3px transparent;
+  }
+  .trow .fav[data-tone="a"] { background: #e8f0fb; color: #2b5c96; }
+  .trow .fav[data-tone="c"] { background: #fbf0e4; color: #8a5a1e; }
+  .trow .fav[data-tone="d"] { background: #eaf5ec; color: #2f6a41; }
+  .trow .fav[data-tone="e"] { background: #f5ecf7; color: #6b3d78; }
+  .trow .row-ico { color: transparent; }
+  .trow.folder-only .row-ico { color: var(--color-faint); }
+  .trow .fav { width: 18px; height: 18px; overflow: hidden; flex: none; }
+  .trow .fav::after { content: ""; }
+  .trow .t-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trow .t-domain { flex: none; color: var(--color-muted); font-size: var(--text-sm); width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trow .t-count { flex: none; color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  /* 重复条目：整行降一档，加一个不抢眼的徽标，默认不勾 */
+  .trow.is-dup .t-title { color: var(--color-muted); }
+
+  /* 粘性操作条：只在有内容时出现 */
+  .actionbar {
+    position: fixed;
+    left: 50%;
+    bottom: var(--space-5);
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    white-space: nowrap;
+  }
+  .actionbar .count { color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  .actionbar .count b { color: var(--color-text); font-weight: 600; }
+
+  /* 拖放区 */
+  .drop {
+    display: grid; justify-items: center; gap: var(--space-3);
+    padding: var(--space-7) var(--space-5) var(--space-5);
+    border: 1.5px dashed var(--color-line-strong);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    text-align: center;
+  }
+  .drop-mark {
+    width: 52px; height: 52px;
+    display: grid; place-items: center;
+    border-radius: var(--radius-xl);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-hover);
+  }
+  .drop h2 { font: 600 var(--text-lg)/1.3 var(--font-display); }
+  .drop p { color: var(--color-muted); font-size: var(--text-md); max-width: 34em; }
+  .paste { width: 100%; margin-top: var(--space-3); display: grid; gap: var(--space-1); text-align: left; }
+  .paste span { color: var(--color-muted); font-size: var(--text-xs); letter-spacing: .02em; }
+  .paste textarea {
+    width: 100%; min-height: 72px; resize: vertical;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+  }
+
+  .trow[data-status="hidden"] { display: none; }
+  .done-card .mark { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-full); background: var(--color-success-soft); color: var(--color-success); }</style>
+</head>
+<body>
+<div class="window">
+
+  <c-topbar active="import" placeholder="搜索标题或网址…" count="412 个书签" />
+
+  <div class="body" style="grid-template-columns:1fr">
+    <main class="main">
+      <div class="content">
+        <div class="page">
+
+          <header class="page-head">
+            <div>
+              <a class="btn btn-ghost" href="manager.html" style="min-height:24px;padding:0 var(--space-2);margin-left:calc(-1 * var(--space-2))">
+                <svg class="icon icon-sm" style="transform:rotate(180deg)"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+                返回管理器
+              </a>
+              <h1>导入书签</h1>
+              <p>从别的浏览器搬家。先看清楚，再决定写哪些。</p>
+            </div>
+            <div class="toolbar-actions" style="margin-top:var(--space-4)">
+              <span class="tag tag-neutral">Chrome · Firefox · Safari</span>
+            </div>
+          </header>
+
+          <div class="banner banner-error" data-mock-show="importState.phase == 'error'">
+            <svg class="icon"><use href="icons.svg#ic-tabler-alert-triangle-outline"></use></svg>
+            <span>这个文件里没有解析到书签。确认导出的是 <code style="font-family:var(--font-mono)">bookmarks.html</code>，而不是网页存档。</span>
+          </div>
+
+          <!-- 还没选文件：整个页面就是一个拖放区 -->
+          <div class="drop" data-mock-show="importState.phase == 'drop'">
+            <span class="drop-mark"><svg class="icon" style="width:24px;height:24px"><use href="icons.svg#ic-tabler-download-outline"></use></svg></span>
+            <h2>把导出的 bookmarks.html 拖到这里</h2>
+            <p>从 Chrome / Edge / Firefox / Safari 的「导出书签」拿到的那个文件。也可以直接选文件，或者把内容粘到下面。</p>
+            <button class="btn btn-primary" type="button" data-mock-set="importState.parsed = true; importState.phase = 'review'">选择文件</button>
+            <label class="paste">
+              <span>粘贴 HTML</span>
+              <textarea placeholder="&lt;DL&gt;&lt;DT&gt;&lt;A HREF=…&gt;Title&lt;/A&gt;&lt;/DL&gt;"></textarea>
+            </label>
+          </div>
+
+          <!-- 导入完成 -->
+          <div class="done-card" data-mock-show="importState.phase == 'done'">
+            <span class="mark"><svg class="icon" style="width:22px;height:22px"><use href="icons.svg#ic-tabler-circle-check-outline"></use></svg></span>
+            <h2 style="font:600 var(--text-xl)/1.3 var(--font-display)" data-mock-text="'已导入 ' + importState.result.bookmarks + ' 条书签（' + importState.result.folders + ' 个文件夹）'"></h2>
+            <p class="caption">跳过 <span data-mock-text="importState.result.skipped"></span> 条重复条目。整批导入可以在管理器里一次撤销。</p>
+            <div class="toolbar-actions">
+              <a class="btn btn-primary" href="manager.html">去管理器看看</a>
+              <button class="btn" type="button" data-mock-set="importState.phase = 'drop'">再导入一个文件</button>
+            </div>
+          </div>
+
+          <!-- 已解析：摘要 + 筛选 + 树 -->
+          <div data-mock-show="importState.phase == 'review'">
+            <div class="summary">
+              <span class="file-chip">
+                <svg class="icon icon-sm"><use href="icons.svg#ic-tabler-upload-outline"></use></svg>
+                <span data-mock-text="importFile.name"></span>
+              </span>
+              <span class="meta-line" data-mock-text="importState.summaryText"></span>
+              <span class="sep"></span>
+              <span class="tag tag-warn" data-mock-text="'重复 ' + importFile.dups + ' 条，默认跳过'"></span>
+
+              <div class="options">
+                <label class="switch"><input class="check" type="checkbox" data-mock-attr="checked: importState.preserve"> 保留文件夹结构</label>
+                <label class="switch">导入到
+                  <select data-mock-model="importState.targetFolder"><option value="bar">书签栏</option><option value="other">其他书签</option><option value="read">稍后读</option></select>
+                </label>
+              </div>
+            </div>
+
+            <div class="filters">
+              <span class="filter-label">只看</span>
+              <button class="fchip" type="button" data-mock-set="importState.filter = 'all'" data-mock-attr="class: importState.filter == 'all' ? 'fchip is-on' : 'fchip'">全部</button>
+              <button class="fchip" type="button" data-mock-set="importState.filter = 'dup'" data-mock-attr="class: importState.filter == 'dup' ? 'fchip is-on' : 'fchip'">重复项 <b>26</b></button>
+              <button class="fchip" type="button" data-mock-set="importState.filter = 'changed'" data-mock-attr="class: importState.filter == 'changed' ? 'fchip is-on' : 'fchip'">有变化 <b>9</b></button>
+              <span class="grow"></span>
+              <span class="filter-label">按域名</span>
+              <button class="fchip" type="button" data-mock-set="importState.domainFilter = 'github.com'" data-mock-attr="class: importState.domainFilter == 'github.com' ? 'fchip is-on' : 'fchip'">github.com <b>34</b></button>
+              <button class="fchip" type="button" data-mock-set="importState.domainFilter = 'youtube.com'" data-mock-attr="class: importState.domainFilter == 'youtube.com' ? 'fchip is-on' : 'fchip'">youtube.com <b>22</b></button>
+              <button class="fchip" type="button" data-mock-set="importState.domainFilter = 'zhihu.com'" data-mock-attr="class: importState.domainFilter == 'zhihu.com' ? 'fchip is-on' : 'fchip'">zhihu.com <b>18</b></button>
+              <button class="fchip" type="button" data-mock-set="importState.domainFilter = ''">更多</button>
+            </div>
+
+            <div class="tree" data-mock-each="r in importRows">
+              <template>
+                <div class="trow">
+                  <input class="check" type="checkbox" data-mock-attr="checked: r.checked" aria-label="选择条目" data-mock-set="r.checked = !r.checked; r.checkedAttr = r.checked ? 'checked' : ''; r.rowClass = r.checked ? 'is-on' : ''">
+                  <span class="fav" data-tone="{{r.tone | b}}"></span>
+                  <svg class="icon icon-sm row-ico" ><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+                  <span class="t-title" data-mock-text="r.title"></span>
+                  <span class="t-domain" data-mock-text="r.domain"></span>
+                  <span class="t-count" data-mock-text="r.count"></span>
+                  <span class="tag tag-neutral" data-mock-text="r.badge"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actionbar" data-mock-show="importState.phase == 'review'">
+        <span class="count"><b data-mock-text="importState.selectedText"></b> / 244 已选</span>
+        <button class="btn btn-ghost" type="button" data-mock-set="importState.phase = 'drop'">取消</button>
+        <button class="btn btn-primary" type="button" data-mock-set="importState.phase = 'done'; toast = '已导入 218 条书签'" data-mock-text="importState.importLabel"></button>
+      </div>
+    </main>
+  </div>
+  <div class="statusbar">
+    <span class="spacer"></span>
+    <span>只写你勾选的条目，导入前不会改动任何现有书签</span>
+  </div>
+</div>
+
+<script>
+  // 勾选 / 筛选 / 取消：全部写回 mock，换到管理器再回来还是这个样子。
+  const IMPORT_ROWS = ['i1','i2','i3','i4','i5','i6','i7','i8','i9','i10','i11','i12'];
+  const BASE_SELECTED = 218;
+
+  /** 被当前筛选条件挡住的条目索引（只看 / 按域名）。 */
+  function hiddenByFilter(row) {
+    const state = mock.get('importState') || {};
+    const domain = state.domainFilter || '';
+    if (domain !== '' && row.domain !== domain && row.kind === 'bookmark') return true;
+    return false;
+  }
+
+  document.addEventListener('change', (event) => {
+    const box = event.target.closest('.trow input.check');
+    if (!box) return;
+    const row = box.closest('.trow');
+    const title = row.querySelector('.t-title')?.textContent?.trim();
+    const rows = mock.get('importRows') || [];
+    const index = rows.findIndex((item) => item.title === title);
+    if (index < 0) return;
+    const next = !rows[index].checked;
+    mock.set(`importRows[${index}].checked`, next);
+    mock.set('importState.selected', BASE_SELECTED + (rows.filter((r) => r.checked).length));
+  });
+
+  // 点"重复项 / 有变化 / 域名"时把不相关的行藏起来，替代真实实现里的过滤
+  document.addEventListener('click', (event) => {
+    const chip = event.target.closest('.fchip');
+    if (!chip) return;
+    const label = chip.textContent.trim();
+    const rows = mock.get('importRows') || [];
+    rows.forEach((row, index) => {
+      let hide = false;
+      if (label.startsWith('重复项')) hide = row.status === 'ok';
+      else if (label.startsWith('有变化')) hide = row.status !== 'title';
+      else if (label.startsWith('域名') || /\.(com|dev|org)$/.test(label.split(' ')[0])) {
+        const domain = label.split(' ')[0];
+        hide = row.kind === 'bookmark' && row.domain !== domain;
+      }
+      mock.set(`importRows[${index}].rowState`, hide ? 'hidden' : row.status === 'ok' ? 'ok' : row.status);
+    });
+  });
+</script>
+</body>
+</html>

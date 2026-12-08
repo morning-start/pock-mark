@@ -328,22 +328,27 @@
         placeholder={i18n.t('manager.search.placeholder')}
         aria-label={i18n.t('manager.search.label')}
       />
-      <kbd>⌘F</kbd>
+      {#if query}
+        <button class="search-clear" type="button" aria-label={i18n.t('manager.search.clear')} onclick={() => (query = '')}>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
+          </svg>
+        </button>
+      {/if}
+      <kbd>Ctrl F</kbd>
     </div>
 
     <div class="topbar-right">
       <span class="count">{i18n.t('manager.bookmarkCount', { count: totalAll })}</span>
-      <div class="segmented" role="group">
-        <button type="button" class:active={view === 'grid'} onclick={() => setView('grid')}>
-          {i18n.t('manager.view.grid')}
-        </button>
-        <button type="button" class:active={view === 'list'} onclick={() => setView('list')}>
-          {i18n.t('manager.view.list')}
-        </button>
-      </div>
       <button type="button" class="icon" title={i18n.t('manager.theme')} aria-label={i18n.t('manager.theme')} onclick={toggleTheme}>
         {theme === 'dark' ? '☀' : '☾'}
       </button>
+      <a class="icon" href="/settings.html" title={i18n.t('settings.title')} aria-label={i18n.t('settings.title')}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 3v2m0 14v2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4M3 12h2m14 0h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" stroke-linecap="round" />
+        </svg>
+      </a>
     </div>
   </header>
 
@@ -423,6 +428,14 @@
           <span class="meta">{i18n.t('manager.bookmarkCount', { count: items.length })} · {i18n.t('manager.selectedCount', { count: bookmarks.selected.size })}</span>
         </div>
         <div class="toolbar-right">
+          <div class="segmented" role="group">
+            <button type="button" class:active={view === 'list'} onclick={() => setView('list')}>
+              {i18n.t('manager.view.list')}
+            </button>
+            <button type="button" class:active={view === 'grid'} onclick={() => setView('grid')}>
+              {i18n.t('manager.view.grid')}
+            </button>
+          </div>
           <button type="button" onclick={selectAll} disabled={items.length === 0}>{i18n.t('manager.selectAll')}</button>
           <button type="button" class="danger" onclick={removeSelected} disabled={bookmarks.selected.size === 0}>
             {i18n.t('common.delete')}
@@ -475,4 +488,14 @@
       {/if}
     </main>
   </div>
+
+  <footer class="statusbar">
+    <span class="status-text">{bookmarks.lastAction ?? i18n.t('manager.ready')}</span>
+    <span class="status-right">
+      <span>{i18n.t('manager.bookmarkCount', { count: totalAll })}</span>
+      {#if bookmarks.selected.size > 0}
+        <span>{i18n.t('manager.selectedCount', { count: bookmarks.selected.size })}</span>
+      {/if}
+    </span>
+  </footer>
 </div>

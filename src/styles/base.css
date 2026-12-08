@@ -1,102 +1,151 @@
 /**
- * Design tokens, aligned with the reference project (Pinmark): soft grey page,
- * white surfaces, #4a90d9 accent, 8px radii. Dark mode is driven by
- * `html[data-theme="dark"]` so the toggle can override the OS setting, with
- * the media query as the default when no choice has been stored.
+ * Design tokens ported from ui-design/tokens.css (mimimal-white baseline).
+ * Legacy aliases at the end keep older components working while they migrate.
  */
 
 :root {
   color-scheme: light dark;
 
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans SC', 'PingFang SC', system-ui, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, 'JetBrains Mono', Consolas, monospace;
+  /* colour */
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-surface-2: #fafbfc;
+  --color-surface-3: #eef0f3;
+  --color-text: #14171a;
+  --color-muted: #5f666e;
+  --color-faint: #6b727b;
+  --color-line: #e6e9ed;
+  --color-line-strong: #d3d8de;
+  --color-primary: #4a90d9;
+  --color-primary-solid: #2c67a4;
+  --color-primary-ink: #ffffff;
+  --color-primary-hover: #2f6aa8;
+  --color-primary-soft: #e9f2fc;
+  --color-primary-line: #c5dcf6;
+  --color-success: #1f7a45;
+  --color-success-soft: #e8f5ed;
+  --color-warning: #96590a;
+  --color-warning-soft: #fdf3e3;
+  --color-danger: #c02b2b;
+  --color-danger-soft: #fdecec;
+  --color-inverse-bg: #1b2126;
+  --color-inverse-ink: #ffffff;
 
-  --bg: #f5f5f5;
-  --surface: #ffffff;
-  --surface-2: #fafafa;
-  --surface-3: #f0f0f0;
-  --fg: #1a1a1a;
-  --fg-soft: #333333;
-  --muted: #888888;
-  --tertiary: #aaaaaa;
-  --border: #e0e0e0;
-  --border-strong: #d0d0d0;
-  --hover: #e8e8e8;
-  --accent: #4a90d9;
-  --accent-bg: rgba(74, 144, 217, 0.15);
-  --accent-strong: #3a7cc0;
-  --danger: #d32f2f;
-  --ok: #2e7d32;
-  --warn-bg: #fff3e0;
-  --warn-fg: #e65100;
-  --badge-bg: #e3f2fd;
-  --badge-fg: #1565c0;
-  --folder-selected: #d4e4f7;
-  --time: #bbbbbb;
-  --toast-bg: #333333;
-  --toast-text: #ffffff;
+  /* type */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 17px;
+  --text-2xl: 22px;
 
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 12px;
+  /* space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
 
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-2: 0 4px 14px rgba(0, 0, 0, 0.08);
-  --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.14);
+  /* shape */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 999px;
+  --shadow-sm: 0 1px 2px rgb(16 24 32 / 0.04);
+  --shadow-md: 0 1px 2px rgb(16 24 32 / 0.04), 0 8px 24px -12px rgb(16 24 32 / 0.18);
 
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --fast: 120ms;
-  --base: 180ms;
-  --slow: 280ms;
+  /* motion */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-sheet: 300ms;
 
-  font-family: var(--font);
-  font-size: 14px;
+  /* shell metrics */
+  --topbar-h: 52px;
+  --toolbar-h: 48px;
+  --rail-w: 232px;
+  --statusbar-h: 28px;
+
+  /* legacy aliases used by older components */
+  --bg: var(--color-bg);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-surface-2);
+  --surface-3: var(--color-surface-3);
+  --fg: var(--color-text);
+  --fg-soft: var(--color-text);
+  --muted: var(--color-muted);
+  --tertiary: var(--color-faint);
+  --border: var(--color-line);
+  --border-strong: var(--color-line-strong);
+  --hover: var(--color-surface-3);
+  --accent: var(--color-primary);
+  --accent-strong: var(--color-primary-hover);
+  --accent-bg: var(--color-primary-soft);
+  --danger: var(--color-danger);
+  --ok: var(--color-success);
+  --warn-bg: var(--color-warning-soft);
+  --warn-fg: var(--color-warning);
+  --badge-bg: var(--color-primary-soft);
+  --badge-fg: var(--color-primary-hover);
+  --folder-selected: var(--color-primary-soft);
+  --time: var(--color-faint);
+  --toast-bg: var(--color-inverse-bg);
+  --toast-text: var(--color-inverse-ink);
+  --shadow-1: var(--shadow-sm);
+  --shadow-2: var(--shadow-md);
+  --shadow-3: var(--shadow-md);
+  --fast: var(--dur-fast);
+  --base: var(--dur);
+  --slow: var(--dur-sheet);
+
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
   line-height: 1.5;
-  color: var(--fg);
-  background: var(--bg);
+  color: var(--color-text);
+  background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { color-scheme: dark; }
-}
-
-html[data-theme='dark'] {
+[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1a1a2e;
-  --surface: #242440;
-  --surface-2: #1e1e38;
-  --surface-3: #2a2a4a;
-  --fg: #e0e0e0;
-  --fg-soft: #c8c8d8;
-  --muted: #8888aa;
-  --tertiary: #6666aa;
-  --border: #2a2a4a;
-  --border-strong: #3a3a5a;
-  --hover: #2a2a4a;
-  --accent: #6ab0ff;
-  --accent-bg: rgba(106, 176, 255, 0.15);
-  --accent-strong: #8cc4ff;
-  --danger: #ff6b6b;
-  --ok: #66bb6a;
-  --warn-bg: #3a2a1a;
-  --warn-fg: #ffaa66;
-  --badge-bg: #1a2a4a;
-  --badge-fg: #6ab0ff;
-  --folder-selected: #1e3a5f;
-  --time: #6666aa;
-  --toast-bg: #e0e0e0;
-  --toast-text: #222222;
-  --shadow-2: 0 4px 14px rgba(0, 0, 0, 0.35);
-  --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --color-bg: #14171b;
+  --color-surface: #1b1f24;
+  --color-surface-2: #20252b;
+  --color-surface-3: #272d34;
+  --color-text: #e8ebef;
+  --color-muted: #9aa3ad;
+  --color-faint: #8b95a0;
+  --color-line: #272d34;
+  --color-line-strong: #39414a;
+  --color-primary: #6aa9e8;
+  --color-primary-solid: #4f93d6;
+  --color-primary-ink: #0d1116;
+  --color-primary-hover: #9cc9f2;
+  --color-primary-soft: #1d2b3b;
+  --color-primary-line: #2f4460;
+  --color-success: #6cc290;
+  --color-success-soft: #17291f;
+  --color-warning: #e0ad63;
+  --color-warning-soft: #2b2317;
+  --color-danger: #ec8383;
+  --color-danger-soft: #2d1b1b;
+  --color-inverse-bg: #e8ebef;
+  --color-inverse-ink: #14171b;
+  --shadow-sm: none;
+  --shadow-md: none;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
@@ -105,51 +154,52 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  border-radius: var(--radius-sm);
-  padding: 6px 12px;
-  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease),
-    color var(--fast) var(--ease), transform var(--fast) var(--ease);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: 5px 11px;
+  height: 30px;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
 
-button:hover:not(:disabled) { background: var(--surface-3); }
-button:active:not(:disabled) { transform: translateY(1px); }
+button:hover:not(:disabled) { background: var(--color-surface-3); }
 button:disabled { opacity: 0.45; cursor: default; }
 
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
+button.primary {
+  background: var(--color-primary-solid);
+  border-color: var(--color-primary-solid);
+  color: var(--color-primary-ink);
+}
+button.primary:hover:not(:disabled) { background: var(--color-primary-hover); border-color: var(--color-primary-hover); }
 button.ghost { background: transparent; border-color: transparent; }
-button.ghost:hover:not(:disabled) { background: var(--surface-3); }
-button.danger { color: var(--danger); }
+button.ghost:hover:not(:disabled) { background: var(--color-surface-3); }
+button.danger { color: var(--color-danger); }
 
 input, select, textarea {
   font: inherit;
   color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 6px 10px;
-  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  padding: 5px 9px;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-bg);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
 
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--color-primary-hover); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-.muted { color: var(--muted); }
-.error { color: var(--danger); }
-.ok { color: var(--ok); }
+.muted { color: var(--color-muted); }
+.error { color: var(--color-danger); }
+.ok { color: var(--color-success); }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --fast: 1ms; --base: 1ms; --slow: 1ms; }
-  *, *::before, *::after {
-    animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
-  }
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-sheet: 0ms; }
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }

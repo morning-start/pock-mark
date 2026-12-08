@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:分栏卡片, dense:三列紧凑, empty:空结果">
+<title>管理器 · 导航 · Pockmark</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="hit.css">
+<style>
+  /* 导航模式：按文件夹分列，列宽自适应；一列是一个"抽屉"，不是一堆卡片 */
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+    gap: var(--space-5) var(--space-5);
+    padding: var(--space-4) var(--space-4) var(--space-7);
+    align-content: start;
+  }
+  [data-state="dense"] .columns { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
+
+  .column { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+
+  /* 列头：文件夹名 + 计数，下面一条细线就是分组线，不另做卡片 */
+  .col-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2) var(--space-2);
+    border-bottom: 1px solid var(--color-line);
+    margin-bottom: var(--space-1);
+  }
+  .col-head .icon { width: 14px; height: 14px; color: var(--color-faint); }
+  .col-head h2 {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 var(--text-sm)/1.4 var(--font-display);
+    color: var(--color-text);
+  }
+  .col-head .col-count { color: var(--color-faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+  /* 卡片：白底 + 细边，悬停才抬一条边；不加大阴影 */
+  .card-list { display: grid; gap: var(--space-1); }
+  .bm-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 34px;
+    padding: 2px var(--space-2) 2px var(--space-1);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+  }
+  .bm-card:hover { border-color: var(--color-primary-line); background: var(--color-primary-soft); }
+  .bm-card .fav {
+    width: 18px; height: 18px;
+    display: grid; place-items: center;
+    border-radius: var(--radius-sm);
+    font: 700 var(--text-xs)/1 var(--font-display);
+    background: var(--color-surface-3);
+    color: var(--color-muted);
+    box-shadow: 0 0 0 3px transparent;
+  }
+  .bm-card .fav[data-tone="a"] { background: #e8f0fb; color: #2b5c96; }
+  .bm-card .fav[data-tone="c"] { background: #fbf0e4; color: #8a5a1e; }
+  .bm-card .fav[data-tone="d"] { background: #eaf5ec; color: #2f6a41; }
+  .bm-card .fav[data-tone="e"] { background: #f5ecf7; color: #6b3d78; }
+  .bm-card .bm-name {
+    flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--text-sm);
+    color: var(--color-text);
+  }
+  .bm-card .pick { opacity: 0; }
+  .bm-card:hover .pick { opacity: .5; }
+  .bm-card .pick:checked { opacity: 1; }
+
+  /* 每列末尾"还有 N 个"：告诉你这列被截断了，而不是以为只有这些 */
+  .col-more {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 26px;
+    padding: 0 var(--space-2);
+    color: var(--color-faint);
+    font-size: var(--text-sm);
+  }
+  .col-more:hover { color: var(--color-primary-hover); }
+
+  [data-state="empty"] .columns { display: none; }
+  .empty-only { display: none; }
+  [data-state="empty"] .empty-only { display: grid; }
+
+  [data-state="dense"] .col-more { display: none; }
+  /* 导航模式列多，确保内容区按容器高度滚动而不是被内容撑开 */
+  .main { min-height: 0; overflow: hidden; }
+  .content { height: 100%; }
+</style>
+</head>
+<body>
+<div class="window">
+
+  <c-topbar active="manager" count="412 个书签" />
+
+  <div class="body">
+    <c-folder-tree />
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="toolbar-lead">
+          <h1 class="page-title">书签栏</h1>
+          <span class="meta-line">186 个书签 · 12 个文件夹</span>
+        </div>
+        <div class="toolbar-actions">
+          <div class="segmented" role="group" aria-label="视图">
+            <a href="manager.html">
+              <svg class="icon"><use href="icons.svg#ic-tabler-menu-outline"></use></svg>
+              列表
+            </a>
+            <a href="grid.html" class="is-active" aria-current="page">
+              <svg class="icon"><use href="icons.svg#ic-tabler-layout-grid-outline"></use></svg>
+              导航
+            </a>
+          </div>
+          <a class="btn btn-primary" href="suggest.html">
+            <svg class="icon"><use href="icons.svg#ic-tabler-list-check-outline"></use></svg>
+            整理建议
+          </a>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="columns" data-mock-each="c in gridColumns">
+          <template>
+            <section class="column">
+              <header class="col-head">
+                <svg class="icon"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+                <h2 data-mock-text="c.name"></h2>
+                <span class="col-count" data-mock-text="c.count"></span>
+              </header>
+              <div class="card-list" data-mock-each="it in c.items">
+                <template>
+                  <a class="bm-card" href="#" data-mock-set="toast = '打开「' + it.title + '」'">
+                    <span class="fav" data-tone="a" data-mock-text="it.initial"></span>
+                    <span class="bm-name" data-mock-text="it.title"></span>
+                    <input class="check pick" type="checkbox" aria-label="选择书签">
+                  </a>
+                </template>
+              </div>
+              <a class="col-more" href="manager.html" data-mock-set="ui.view = 'list'; ui.folder = c.key"><span data-mock-text="c.more"></span></a>
+            </section>
+          </template>
+        </div>
+
+        <div class="empty empty-only">
+          <span class="empty-mark">
+            <svg class="icon icon-lg"><use href="icons.svg#ic-tabler-folder-outline"></use></svg>
+          </span>
+          <span class="empty-title">这个文件夹是空的</span>
+          <p>「其他书签 / 旧项目」里还没有条目。可以先把别的文件夹里的书签拖进来，或者删掉这个空目录。</p>
+          <div class="toolbar-actions">
+            <a class="btn" href="import.html">导入书签</a>
+            <a class="btn btn-primary" href="manager.html">回到全部</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="statusbar">
+    <span class="ok"><span class="dot"></span></span>
+    <span>已同步 · 4 分钟前</span>
+    <span class="spacer"></span>
+    <span class="hide-narrow">导航模式按文件夹分列，每列显示前 6 条</span>
+  </div>
+</div>
+</body>
+</html>
