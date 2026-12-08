@@ -268,6 +268,38 @@ async function main() {
   const afterOpen = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').map((t) => t.url);
   record('open button creates a tab', afterOpen.some((u) => u.includes('svelte.dev')), afterOpen.join(' , ').slice(0, 90));
 
+  // --- drag a bookmark onto another folder ---
+  const dragResult = await evaluate(`(() => {
+    const row = document.querySelector('.row');
+    const target = Array.from(document.querySelectorAll('.node')).find((n) => n.textContent.includes('其他书签'));
+    if (!row || !target) return 'missing';
+    const dataTransfer = new DataTransfer();
+    row.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+    target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+    return row.textContent.slice(0, 20);
+  })()`);
+  const dragged = await waitFor('document.body.innerText.includes("已把")', 8000);
+  record('drag moves the bookmark', dragged, String(dragResult));
+
+  // --- right click opens the context menu, Esc closes it ---
+  const rowRect = await evaluate(`(() => {
+    const el = document.querySelector('.row');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: Math.round(r.x + 80), y: Math.round(r.y + r.height / 2) };
+  })()`);
+  if (rowRect) {
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await page.call('Input.dispatchMouseEvent', { type, x: rowRect.x, y: rowRect.y, button: 'right', clickCount: 1 });
+    }
+  }
+  const menuOpen = await waitFor('document.querySelector(".ctx") !== null', 4000);
+  record('right click opens the context menu', menuOpen);
+  await page.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  const menuClosed = await waitFor('document.querySelector(".ctx") === null', 4000);
+  record('Escape closes the context menu', menuClosed);
+
   // --- import: paste, preview, cancel, import ---
   await go('import.html');
   const HTML = `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p>

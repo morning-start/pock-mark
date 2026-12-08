@@ -225,6 +225,55 @@
 
 .new-folder { width: 100%; height: 28px; font-size: var(--text-sm); }
 
+/* 拖动时：可放置的文件夹描虚线，指针下那个填实 */
+.node.drop {
+  background: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.drag-hint {
+  position: absolute;
+  left: 50%;
+  top: var(--toolbar-h);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-ink);
+  font-size: var(--text-xs);
+  box-shadow: var(--shadow-md);
+  z-index: 5;
+}
+
+.ctx {
+  position: fixed;
+  min-width: 180px;
+  padding: var(--space-1);
+  display: grid;
+  gap: 1px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  z-index: 20;
+}
+
+.ctx button {
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  text-align: left;
+}
+
+.ctx button:hover { background: var(--color-surface-3); }
+.ctx button.danger { color: var(--color-danger); }
+.ctx hr { margin: var(--space-1) 0; border: 0; border-top: 1px solid var(--color-line); }
+
 /* ---------- main ---------- */
 .main {
   display: flex;

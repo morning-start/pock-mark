@@ -12,9 +12,13 @@
     selected: ReadonlySet<string>;
     onopen: (node: SnapshotNode) => void;
     ontoggle: (node: SnapshotNode) => void;
+    ondragstart?: (node: SnapshotNode) => void;
+    ondragend?: () => void;
+    onmenu?: (node: SnapshotNode, event: MouseEvent) => void;
   }
 
-  let { items, selected, onopen, ontoggle }: Props = $props();
+  let { items, selected, onopen, ontoggle, ondragstart, ondragend, onmenu }: Props = $props();
+  let dragging = $state<string | null>(null);
 
   const now = Date.now();
 
@@ -43,7 +47,27 @@
 {:else}
   <ul class="items">
     {#each items as item (item.node.id)}
-      <li class="row" class:selected={selected.has(item.node.id)} animate:flip={{ duration: 160 }}>
+      <li
+        class="row"
+        class:selected={selected.has(item.node.id)}
+        class:dragging={dragging === item.node.id}
+        draggable="true"
+        animate:flip={{ duration: 160 }}
+        ondragstart={(event) => {
+          dragging = item.node.id;
+          event.dataTransfer?.setData('text/plain', item.node.id);
+          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+          ondragstart?.(item.node);
+        }}
+        ondragend={() => {
+          dragging = null;
+          ondragend?.();
+        }}
+        oncontextmenu={(event) => {
+          event.preventDefault();
+          onmenu?.(item.node, event);
+        }}
+      >
         <input
           class="pick"
           type="checkbox"
@@ -77,6 +101,9 @@
   }
 
   .row:hover { background: var(--color-surface-2); }
+  .row { cursor: grab; }
+  .row:active { cursor: grabbing; }
+  .row.dragging { opacity: 0.45; }
   .row.selected { background: var(--color-primary-soft); }
 
   .pick {
