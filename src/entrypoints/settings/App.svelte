@@ -25,6 +25,7 @@
   let agentApiKey = $state('');
   let agentModel = $state('');
   let agentStatus = $state<string | null>(null);
+  let group = $state<'sync' | 'agent'>('sync');
 
   onMount(async () => {
     await i18n.init();
@@ -42,6 +43,19 @@
     agentBaseUrl = agent[AGENT_KEY]?.baseUrl ?? '';
     agentApiKey = agent[AGENT_KEY]?.apiKey ?? '';
     agentModel = agent[AGENT_KEY]?.model ?? '';
+
+    // 分组导航跟随滚动：看到哪个分组就把哪个点亮
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting).sort((x, y) => y.intersectionRatio - x.intersectionRatio)[0];
+        if (visible?.target.id === 'sync' || visible?.target.id === 'agent') group = visible.target.id;
+      },
+      { rootMargin: '-72px 0px -60% 0px', threshold: [0.1, 0.5, 1] },
+    );
+    for (const id of ['sync', 'agent']) {
+      const section = document.getElementById(id);
+      if (section) observer.observe(section);
+    }
   });
 
   async function send<T>(request: unknown): Promise<T> {
@@ -130,6 +144,11 @@
     }
   }
 
+  function goTo(id: 'sync' | 'agent'): void {
+    group = id;
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   async function saveAgent(): Promise<void> {
     await browser.storage.local.set({
       [AGENT_KEY]: { baseUrl: agentBaseUrl.trim(), apiKey: agentApiKey.trim(), model: agentModel.trim() },
@@ -148,7 +167,18 @@
     <a class="back" href="/manager.html">{i18n.t('settings.backToManager')}</a>
   </header>
 
-  <section class="card">
+  <div class="layout">
+    <nav class="groups" aria-label={i18n.t('settings.title')}>
+      <button type="button" class:active={group === 'sync'} onclick={() => goTo('sync')}>
+        {i18n.t('settings.section.sync')}
+      </button>
+      <button type="button" class:active={group === 'agent'} onclick={() => goTo('agent')}>
+        {i18n.t('settings.agent.title')}
+      </button>
+    </nav>
+
+    <div class="panels">
+  <section class="card" id="sync">
     <h2>{i18n.t('settings.section.sync')}</h2>
 
     <div class="field">
@@ -218,7 +248,7 @@
     <p class="note">{i18n.t('settings.note')}</p>
   </section>
 
-  <section class="card">
+  <section class="card" id="agent">
     <h2>{i18n.t('settings.agent.title')}</h2>
 
     <div class="field">
@@ -246,4 +276,6 @@
 
     <p class="note">{i18n.t('settings.agent.note')}</p>
   </section>
+    </div>
+  </div>
 </div>

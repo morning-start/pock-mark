@@ -190,6 +190,7 @@ async function main() {
       ['manager-narrow', 'manager.html', [430, 860]],
       ['grid', 'manager.html', [1180, 860]],
       ['dark', 'manager.html', [1180, 860]],
+      ['popup', 'popup.html', [340, 560]],
     ]) {
       await page.call('Emulation.setDeviceMetricsOverride', {
         width: size[0],
@@ -206,6 +207,12 @@ async function main() {
       if (name === 'dark') {
         await clickSelector('.icon');
         await sleep(500);
+      }
+      if (name === 'popup') {
+        console.log('  popup before:', String(await text()).slice(0, 120));
+        await clickSelector('.now .btn.primary');
+        await sleep(900);
+        console.log('  popup after :', String(await text()).slice(0, 160));
       }
       console.log('shot', await shot(name));
     }
