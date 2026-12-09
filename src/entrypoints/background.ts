@@ -8,6 +8,7 @@ import type { BookmarkReply, BookmarkRequest } from '../lib/bookmarks/messages';
 import {
   createRemoteStore,
   resolveConflict,
+  resolveSelected,
   syncOnce,
   toSyncError,
   type RemoteSnapshotStore,
@@ -103,6 +104,12 @@ export default defineBackground(() => {
         case 'sync:resolve': {
           const store = await configuredStore();
           const outcome = await resolveConflict(api, store, message.choice);
+          await browser.storage.local.set({ [STATE_KEY]: outcome.nextState });
+          return { ok: true, data: { outcome, state: outcome.nextState } };
+        }
+        case 'sync:resolveSelected': {
+          const store = await configuredStore();
+          const outcome = await resolveSelected(api, store, message.changes);
           await browser.storage.local.set({ [STATE_KEY]: outcome.nextState });
           return { ok: true, data: { outcome, state: outcome.nextState } };
         }

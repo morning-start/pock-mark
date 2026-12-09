@@ -1,3 +1,4 @@
+import type { Change } from '../bookmarks/types';
 import type { SyncOutcome, SyncState } from './sync';
 import type { SyncSettings } from './settings';
 
@@ -6,7 +7,8 @@ export type SyncRequest =
   | { type: 'sync:test' }
   | { type: 'sync:run' }
   | { type: 'sync:configure'; settings: SyncSettings }
-  | { type: 'sync:resolve'; choice: 'local' | 'remote' };
+  | { type: 'sync:resolve'; choice: 'local' | 'remote' }
+  | { type: 'sync:resolveSelected'; changes: Change[] };
 
 export interface SyncTestReply {
   reachable: boolean;

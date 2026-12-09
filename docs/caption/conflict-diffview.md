@@ -1,0 +1,70 @@
+# Caption: 冲突三色 diff 视图
+
+- Task: 用户要求"学习 git 的 diff，以插件数据为基础处理浏览器和云端数据，红绿黄三种颜色，分别标注删增改三种状态，方便用户处理"。
+- 目标理解：把"插件数据"（快照之间的变更集）按 git diff 的语义渲染成**三色视图**——红=删除、绿=新增、黄=修改——让用户在冲突箱和普通 diff 里一眼看出浏览器与云端各自动了什么。核心是把已有 `Change`（remove/create/move/update）映射成"删/增/改"三种可视化状态，并给出可交互的逐条裁决。
+- 方案要点：
+  1. **新模块** `src/lib/sync/diffview.ts`：把 `Change[]` 转成视图行 `{key, kind: 'del'|'add'|'mod', label, title, path}`。映射规则——`remove`→红 del；`create`→绿 add；`move`→黄 mod（"移动"算改）；`update`→黄 mod；行标签尽量用 `describeChange` 已有的文案（不重复写）。
+  2. **三色组件** `src/components/ChangeList.svelte`：git 式行渲染——红底 `−`、绿底 `+`、黄底 `~`，带文件路径（目录）与标题；可选 `selectable` 模式（行首复选框，勾选=保留该条）。
+  3. **设置页冲突箱升级**：本地/远端两列改成 `ChangeList`；新增"逐条保留"勾选；底部放"保留勾选的"按钮——没勾的条目标记"将被覆盖"，点确定后把勾选的条目的变更应用到本地（`applyChanges`，可撤销）。
+  4. 保留现有"保留本地/保留远端"一键裁决。
+  5. 导入向导的冲突区也复用三色行（它已经有勾选语义，只换渲染）。
+- 约束（机械保留）：Svelte 5 Runes；零运行时依赖；所有写操作走 `applyChanges`；i18n 不写死文案；门禁 `wiring/test/check/build` 全绿。
+- 本方案只加 UI 渲染与一个纯函数映射，不改变同步判定逻辑；涉及消息协议（`sync:resolve` 扩展为逐条）时新增类型而不破坏旧字段。
+- Flow: 改代码（code change）
+- 未定项（如果做逐条裁决需要先问）：逐条保留后，未保留的远端变更是否要被**显式丢弃**（写一个"已放弃"快照）还是保持原样（下次同步可能再报冲突）。倾向：写一个合并结果快照，让 base 前进，避免重复冲突。
+
+## Plan
+
+- [x] 1. `diffview.ts` 纯函数：Change[] → 三色行（含目录路径、标题） | 检查：`bun run test tests/diffview.test.ts`
+- [x] 2. `ChangeList.svelte`：红/绿/黄行 + 可选勾选 + i18n | 检查：`bun run build` + `bun run check`
+- [x] 3. 设置页冲突箱：两列换三色行 + 逐条保留 + 新裁决入口 | deps: 1,2 | 检查：CDP 冲突探针 + 截图
+- [x] 4. 逐条裁决的消息/后台支持（`sync:resolve-selected`） | deps: 3 | 检查：单测 + 探针
+- [x] 5. 终局门禁 + 冒烟 | deps: 1..4 | 检查：四命令 exit 0；smoke
+
+## Dispatch
+
+| 批次 | 子代理 | 独占路径 | 状态 |
+| --- | --- | --- | --- |
+| — | — | 全部路径在 sync/ 与 settings，不并行 | — |
+## 1. diffview.ts
+
+- Decided: 把 `Change[]` 映射成 git 式三色行：`create→add(绿)`、`remove→del(红)`、`move/update→mod(黄)`；行含 `key/path/label/change`，`diffStats` 输出 +N ~M -K 汇总。
+- Evidence: `tests/diffview.test.ts` 5 passed（映射、key 稳定性、统计）。
+- Outcome: done
+
+## 2. ChangeList.svelte
+
+- Did: 三色行组件，`selectable` 模式带"保留这条"复选框；红=`--color-danger-soft`、绿=`--color-success-soft`、黄=`--color-warning-soft`。
+- Evidence: `svelte-check` 0 errors。
+- Outcome: done
+
+## 3. 设置页冲突箱
+
+- Did: 本地/远端两列换成 `ChangeList`；远端列可勾选；底部 全选 / 反选 / "未勾选的 N 条将被覆盖" / "保留勾选的 N 条"。
+- Evidence（真实浏览器，构造分歧）: 截图 `pock-smoke-c6-conflict.png`：本地列 `+ Local only`（绿）与 `~ Svelte Docs 2`（黄），远端列 `− #9`（红）与 `+ Remote only`（绿）——三色齐。
+- 过程中修掉的两个小问题：`ChangeList` 简写 prop `{rows}` 被 svelte-check 判语法错误 → 改 `rows={…}`；标题索引只建了文件夹 → 改动书名时补 `title` 兜底。
+- Outcome: done
+
+## 4. 逐条保留（sync:resolveSelected）
+
+- Did: 新增消息 `sync:resolveSelected`（携带勾选的 `Change[]`）+ `resolveSelected`（应用勾选 → 本地树作为新 base 覆盖文件 → 未勾选的远端变更显式丢弃）+ 后台 handler。
+- Evidence: 探针勾选远端首行 → `PASS keep-selected merges the remote change`，提示"已按勾选合并"。
+- 注: 这是此前方案里"未定项"的落定——选了"写合并结果快照让 base 前进"而不是留旧 base，避免同一冲突反复报。
+- Outcome: done
+
+## 5. 终局门禁
+
+- Evidence:
+  ```
+  node scripts/wiring.mjs  → 46 modules, todo=0 — ok
+  bun run test             → 236 passed
+  bun run check            → 0 errors, 0 warnings
+  bun run build            → 208.21 kB
+  CDP 冒烟                 → 17 passed / 0 failed / 3 skipped
+  冲突探针                 → 5 passed（冲突、明细、三色、勾选、合并）
+  ```
+- Outcome: done
+
+## 收尾
+
+三色 diff 完成：删=红、增=绿、改=黄，本地/远端两列对照，可逐条保留后合并，所有写入仍走 `applyChanges` 可撤销。

@@ -1,11 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
-  import type { BookmarkReply } from '../../lib/bookmarks/messages';
+  import type { BookmarkReply, SnapshotReply } from '../../lib/bookmarks/messages';
+  import type { SnapshotNode } from '../../lib/bookmarks/types';
   import type { SyncRunReply } from '../../lib/sync/messages';
   import { ALLOWED_INTERVALS, DEFAULT_SETTINGS, type SyncSettings } from '../../lib/sync/settings';
   import { SYNC_ERROR_CODES, type SyncErrorCode } from '../../lib/sync/error-codes';
-  import { describeChanges } from '../../lib/sync/describe';
+  import { diffRows } from '../../lib/sync/diffview';
+  import ChangeList from '../../components/ChangeList.svelte';
   import { isMessageKey } from '../../lib/i18n/messages';
   import type { SyncOutcome } from '../../lib/sync/sync';
   import { i18n } from '../../stores/locale.svelte';
@@ -28,6 +31,8 @@
   let agentStatus = $state<string | null>(null);
   let group = $state<'sync' | 'agent'>('sync');
   let showDetails = $state(false);
+  let kept = new SvelteSet<string>();
+  let titleIndex = $state<Map<string, string>>(new Map());
 
   onMount(async () => {
     await i18n.init();
@@ -45,6 +50,22 @@
     agentBaseUrl = agent[AGENT_KEY]?.baseUrl ?? '';
     agentApiKey = agent[AGENT_KEY]?.apiKey ?? '';
     agentModel = agent[AGENT_KEY]?.model ?? '';
+
+    // id → 标题索引，让 diff 行显示文件夹名而不是 #id
+    try {
+      const snap = await send<SnapshotReply>({ type: 'bookmarks:snapshot' });
+      const index = new Map<string, string>();
+      const walk = (nodes: SnapshotNode[]) => {
+        for (const node of nodes) {
+          if (!node.url) index.set(node.id, node.title);
+          walk(node.children ?? []);
+        }
+      };
+      walk(snap.snapshot.roots);
+      titleIndex = index;
+    } catch {
+      titleIndex = new Map();
+    }
 
     // 分组导航跟随滚动：看到哪个分组就把哪个点亮
     const observer = new IntersectionObserver(
@@ -139,6 +160,23 @@
         choice === 'local'
           ? i18n.t('settings.status.keptLocal')
           : i18n.t('settings.status.keptRemote', { count: data.outcome.applied });
+    } catch (cause) {
+      error = explain(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      busy = null;
+    }
+  }
+
+  async function resolveSelected(picked: Set<string>): Promise<void> {
+    busy = 'resolve';
+    error = null;
+    try {
+      const chosen = diffRows(outcome?.remoteChanges ?? []).filter((row) => picked.has(row.key)).map((row) => row.change);
+      const data = await send<SyncRunReply>({ type: 'sync:resolveSelected', changes: chosen });
+      outcome = null;
+      kept.clear();
+      showDetails = false;
+      status = i18n.t('diff.done', { applied: data.outcome.applied });
     } catch (cause) {
       error = explain(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -249,41 +287,33 @@
         </div>
 
         {#if showDetails}
-          {@const local = describeChanges(outcome.localChanges)}
-          {@const remote = describeChanges(outcome.remoteChanges)}
+          {@const local = diffRows(outcome?.localChanges ?? [], (id) => titleIndex.get(id) ?? null)}
+          {@const remote = diffRows(outcome?.remoteChanges ?? [], (id) => titleIndex.get(id) ?? null)}
           <div class="conflict-diff">
             <div class="diff-col">
               <h4>{i18n.t('settings.conflict.local')} · {local.length}</h4>
-              {#if local.length === 0}
-                <p class="diff-empty">{i18n.t('settings.conflict.noChanges')}</p>
-              {:else}
-                <ul>
-                  {#each local as row, index (index)}
-                    <li data-kind={row.kind}>
-                      <span class="mark">{row.kind === 'create' ? '+' : row.kind === 'remove' ? '−' : row.kind === 'move' ? '→' : '~'}</span>
-                      <span class="kind">{row.kind === 'create' ? i18n.t('change.create') : row.kind === 'remove' ? i18n.t('change.remove') : row.kind === 'move' ? i18n.t('change.move') : i18n.t('change.update')}</span>
-                      <span class="what">{row.label}</span>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
+              <ChangeList rows={local} />
             </div>
             <div class="diff-col">
               <h4>{i18n.t('settings.conflict.remote')} · {remote.length}</h4>
-              {#if remote.length === 0}
-                <p class="diff-empty">{i18n.t('settings.conflict.noChanges')}</p>
-              {:else}
-                <ul>
-                  {#each remote as row, index (index)}
-                    <li data-kind={row.kind}>
-                      <span class="mark">{row.kind === 'create' ? '+' : row.kind === 'remove' ? '−' : row.kind === 'move' ? '→' : '~'}</span>
-                      <span class="kind">{row.kind === 'create' ? i18n.t('change.create') : row.kind === 'remove' ? i18n.t('change.remove') : row.kind === 'move' ? i18n.t('change.move') : i18n.t('change.update')}</span>
-                      <span class="what">{row.label}</span>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
+              <ChangeList rows={remote} selectable selected={kept} ontoggle={(key) => (kept.has(key) ? kept.delete(key) : kept.add(key))} />
             </div>
+          </div>
+          <div class="actions diff-actions">
+            <button type="button" onclick={() => { kept.clear(); for (const row of remote) kept.add(row.key); }}>
+              {i18n.t('diff.pickAll')}
+            </button>
+            <button type="button" onclick={() => { kept.clear(); for (const row of remote) if (!kept.has(row.key)) kept.add(row.key); }}>
+              {i18n.t('diff.pickInverse')}
+            </button>
+            <span class="chip warn" role="status">
+              {kept.size === 0
+                ? i18n.t('diff.pickNone')
+                : i18n.t('diff.discarded', { count: remote.length - kept.size })}
+            </span>
+            <button type="button" class="primary" onclick={() => resolveSelected(kept)} disabled={kept.size === 0}>
+              {i18n.t('diff.keepSelected', { count: kept.size })}
+            </button>
           </div>
         {/if}
       </div>

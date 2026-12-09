@@ -180,4 +180,32 @@ export async function resolveConflict(
   });
 }
 
+/**
+ * Applies only the chosen remote changes locally, then makes the local tree
+ * the new base (overwriting the file). Unchosen remote changes are therefore
+ * dropped on purpose — the person saw them and decided.
+ */
+export async function resolveSelected(
+  api: BookmarkApi,
+  store: RemoteSnapshotStore,
+  chosen: Change[],
+  options: { now?: () => number } = {},
+): Promise<SyncOutcome> {
+  const now = options.now ?? Date.now;
+  const local = toSnapshot(await api.getTree());
+
+  if (chosen.length === 0) {
+    await store.write(local);
+    return outcome('push', [], [], 0, null, { base: local, lastSyncAt: now() });
+  }
+
+  const entry = await applyChanges(api, chosen, { label: '同步：按勾选合并远端' });
+  const merged = toSnapshot(await api.getTree());
+  await store.write(merged);
+  return outcome('pull', [], [], entry.changes.length, null, {
+    base: merged,
+    lastSyncAt: now(),
+  });
+}
+
 export { toSyncError };
