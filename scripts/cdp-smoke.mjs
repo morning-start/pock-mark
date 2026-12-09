@@ -225,7 +225,7 @@ async function main() {
       return JSON.stringify((snap.data?.snapshot?.roots ?? []).map(r => ({ id: r.id, title: r.title })));
     })()`);
     console.log('rootIds:', debug);
-    const hasMark = /+|−|~|→/.test(detailText);
+    const hasMark = /[\+−~→]/.test(detailText);
     const hasFolderPath = /书签栏|其他书签/.test(detailText);
     const hasMoveArrow = detailText.includes('→');
     const singleCol = !detailText.includes('本地 ·') && !detailText.includes('远端 ·');

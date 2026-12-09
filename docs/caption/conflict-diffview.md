@@ -99,3 +99,29 @@
 - Decided: `DiffRow` 增加 `url` 字段；create/update 带 url 时渲染成第二行（`.url`，省略号截断但带 `title` 悬停可看全），move/remove 无 url 保持一行。
 - Evidence（真实浏览器）: 绿色行渲染 `+ 书签栏 Remote only` 下方紧跟 `https://remote.test/`（截图 `pock-smoke-url-conflict.png`）；`tests/diffview.test.ts` 6 passed（新增 create 带 url、update 带 url、remove 无 url 三条断言）。
 - Outcome: done
+## 8. 文件夹结构 / 标题 / 移动箭头
+
+- Task: 用户要求"还要考虑文件夹结构，毕竟书签是有文件夹的"。
+- Decided: 变更行要能看到书签在哪个文件夹里、名字是什么、移动从哪到哪。
+  - `diff.ts`：move 变更加 `fromParentId`（原父目录），供 UI 显示"从 X → 到 Y"。
+  - `diffview.ts`：`folderPath(snapshot, id)` 沿 `parentId` 上溯拼完整路径（`书签栏 / 开发 / 前端框架`）；`diffRows` 第三参收 `Snapshot`，用快照索引反查 move/remove 的节点标题（代替 `#id`），并为指向本次新建文件夹的 move 用 create 链拼出目标路径。
+  - `ChangeList.svelte`：move 行显示 `书签栏 → 子夹`（from 加删除线），新建文件夹行显示其父路径。
+- Evidence（真实浏览器，嵌套文件夹 + move 的构造）:
+  ```
+  + 归档（文件夹）  书签栏
+  + 子夹（文件夹）
+  ~ Svelte Docs  书签栏 → 子夹
+  ```
+  截图 `pock-smoke-fp-conflict.png`：新建文件夹显示父路径「书签栏」，move 显示「书签栏 → 子夹」，标题用真实书名而非 id 尾。
+- 过程中修掉的：
+  1. `folderPath` 只拼了父目录一层、且 `current.parent.node` 类型错 → 改成"从节点自身沿 `parentId` 到根"，`current.parent.title`。
+  2. 设置页模板里的 `diffRows` 只传了两参（旧 `titleIndex` 解析），**snapshot 没传进去**，导致真实渲染里所有路径为空、move 标题退化 `#id`——补上 `conflictSnapshot` 第三参后路径与标题才出现。这是上一轮没暴露、真实浏览器才显形的 bug。
+  3. 探针正则 `/+|−|~|→/` 的 `+` 未转义导致 SyntaxError，冒烟整体红掉——改成 `/[\+−~→]/`。
+- Outcome: done
+
+## 验证现状
+
+- 冲突 UI：单列三色 + 完整文件夹路径 + 节点标题 + 移动箭头 + url ✅
+- 逐条并入 / 忽略全部 ✅
+- 常规冒烟 17 passed；冲突探针 5 passed。
+- 真实模型、真实第三方 WebDAV：仍未测。
