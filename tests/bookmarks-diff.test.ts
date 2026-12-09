@@ -73,7 +73,7 @@ describe('diffSnapshots', () => {
       { ...BASE.roots[0]!, children: [BASE.roots[0]!.children![0]!] },
       { ...BASE.roots[1]!, children: [...BASE.roots[1]!.children!, { ...bookmark('b', 'B', 'https://b.test'), index: 1 }] },
     ]);
-    expect(diffSnapshots(BASE, target).changes).toEqual([{ kind: 'move', id: 'b', parentId: 'other', index: 1 }]);
+    expect(diffSnapshots(BASE, target).changes).toEqual([{ kind: 'move', id: 'b', parentId: 'other', fromParentId: 'bar', index: 1 }]);
   });
 
   it('renames without emitting a move', () => {

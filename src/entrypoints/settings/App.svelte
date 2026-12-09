@@ -3,7 +3,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
   import type { BookmarkReply, SnapshotReply } from '../../lib/bookmarks/messages';
-  import type { SnapshotNode } from '../../lib/bookmarks/types';
+  import type { Snapshot, SnapshotNode } from '../../lib/bookmarks/types';
   import type { SyncRunReply } from '../../lib/sync/messages';
   import { ALLOWED_INTERVALS, DEFAULT_SETTINGS, type SyncSettings } from '../../lib/sync/settings';
   import { SYNC_ERROR_CODES, type SyncErrorCode } from '../../lib/sync/error-codes';
@@ -33,6 +33,7 @@
   let showDetails = $state(false);
   let kept = new SvelteSet<string>();
   let titleIndex = $state<Map<string, string>>(new Map());
+  let conflictSnapshot = $state<Snapshot | null>(null);
 
   onMount(async () => {
     await i18n.init();
@@ -54,6 +55,7 @@
     // id → 标题索引，让 diff 行显示文件夹名而不是 #id
     try {
       const snap = await send<SnapshotReply>({ type: 'bookmarks:snapshot' });
+      conflictSnapshot = snap.snapshot;
       const index = new Map<string, string>();
       const walk = (nodes: SnapshotNode[]) => {
         for (const node of nodes) {
@@ -281,7 +283,7 @@
         </div>
 
         {#if showDetails}
-          {@const remote = diffRows(outcome?.remoteChanges ?? [], (id) => titleIndex.get(id) ?? null)}
+          {@const remote = diffRows(outcome?.remoteChanges ?? [], () => null, conflictSnapshot)}
           <ChangeList rows={remote} selectable selected={kept} ontoggle={(key) => (kept.has(key) ? kept.delete(key) : kept.add(key))} />
 
           <div class="actions diff-actions">

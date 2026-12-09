@@ -19,7 +19,7 @@ export function describeChange(change: Change): ChangeRow {
     case 'create':
       return { kind: 'create', label: change.url ? change.title : `${change.title}（文件夹）` };
     case 'move':
-      return { kind: 'move', label: `#${short(change.id)}` };
+      return { kind: 'move', label: change.fromParentId ? `#${short(change.id)}` : `#${short(change.id)}` };
     case 'remove':
       return { kind: 'remove', label: `#${short(change.id)}` };
     case 'update':

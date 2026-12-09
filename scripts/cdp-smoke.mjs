@@ -196,12 +196,16 @@ async function main() {
         changes: [{ kind: 'create', tempId: 'local-1', parentId: String(bar.id), title: 'Local only', url: 'https://local.test/' }],
         label: 'test',
       });
-      // 只改远端：新建 + 改名第一行 + 删除第二行
+      // 只改远端：新建"归档/子夹"，把原第一条移进 子夹（→ 黄 move），删掉原第三条（→ 红 delete）
       const remote = JSON.parse(JSON.stringify(snap));
       const remoteBar = remote.roots.find((r) => r.id === bar.id) || remote.roots[0];
-      remoteBar.children = remoteBar.children.concat([{ id: 'remote-1', parentId: String(remoteBar.id), title: 'Remote only', url: 'https://remote.test/', addDate: 1700000000 }]);
-      remoteBar.children[0].title = (remoteBar.children[0].title ?? '') + ' 2';
-      remoteBar.children.splice(1, 1);
+      const archive = { id: 'remote-arch', parentId: String(remoteBar.id), title: '归档', children: [
+        { id: 'remote-sub', parentId: 'remote-arch', title: '子夹', children: [] },
+      ] };
+      const moved = remoteBar.children[0];
+      remoteBar.children = [archive, ...remoteBar.children.slice(1, 3)];
+      archive.children[0].children = [moved];
+      remoteBar.children.splice(3, 1); // 删掉原第三条
       await fetch('http://127.0.0.1:8765/dav/snapshot.json', { method: 'PUT', body: JSON.stringify(remote) });
       return JSON.stringify({ first: first?.data?.outcome?.action, local: localAdd?.ok, err: first?.error || localAdd?.error || null });
     })()`);
@@ -215,12 +219,18 @@ async function main() {
     const details = opened && (await waitFor('document.querySelector(".change-list") !== null', 5000));
     record('conflict details expand', Boolean(details));
     const detailText = String(await text());
-    const hasRed = /删除|−/.test(detailText);
-    const hasYellow = /修改|~/.test(detailText);
-    const hasGreen = detailText.includes('Remote only');
+    // 直接调 diffview，看真实 change 与快照
+    const debug = await evaluate(`(async () => {
+      const snap = await chrome.runtime.sendMessage({ type: 'bookmarks:snapshot' });
+      return JSON.stringify((snap.data?.snapshot?.roots ?? []).map(r => ({ id: r.id, title: r.title })));
+    })()`);
+    console.log('rootIds:', debug);
+    const hasMark = /+|−|~|→/.test(detailText);
+    const hasFolderPath = /书签栏|其他书签/.test(detailText);
+    const hasMoveArrow = detailText.includes('→');
     const singleCol = !detailText.includes('本地 ·') && !detailText.includes('远端 ·');
     record('single column (no local/server split)', singleCol, detailText.slice(-120));
-    record('three colors from the server column', hasGreen && hasRed && hasYellow, detailText.slice(-140));
+    record('changed rows show kind marks, folder paths and move arrows', hasMark && hasFolderPath && hasMoveArrow, detailText.slice(-140));
     console.log('details:', detailText.slice(-300));
     console.log('shot', await shot('conflict'));
 

@@ -29,8 +29,16 @@
       </span>
       <span class="body">
         <span class="top">
-          <span class="path">{row.path}</span>
           <span class="label">{row.label}</span>
+        </span>
+        <span class="path" title={row.path || row.fromPath || ''}>
+          {#if row.change.kind === 'move'}
+            {#if row.fromPath}<span class="from">{row.fromPath}</span>{/if}
+            <span class="arrow" aria-hidden="true">→</span>
+            {row.path}
+          {:else}
+            {row.path}
+          {/if}
         </span>
         {#if row.url}
           <span class="url" title={row.url}>{row.url}</span>
@@ -90,11 +98,19 @@
   }
 
   .path {
-    flex: none;
-    max-width: 40%;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
     color: inherit;
     opacity: 0.7;
     font-size: var(--text-xs);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .path .from { text-decoration: line-through; opacity: 0.7; }
+  .path .arrow { flex: none; }
+  .path > :last-child {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

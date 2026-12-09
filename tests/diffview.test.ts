@@ -1,14 +1,59 @@
 import { describe, expect, it } from 'vitest';
-import type { Change } from '../src/lib/bookmarks/types';
+import type { Change, Snapshot } from '../src/lib/bookmarks/types';
 import { diffRows, diffStats } from '../src/lib/sync/diffview';
 
+const SNAP: Snapshot = {
+  takenAt: 1,
+  roots: [
+    {
+      id: 'bar',
+      title: '书签栏',
+      children: [
+        { id: 'dev', title: '开发', children: [{ id: 'book', title: 'a', url: 'https://a.test' }] },
+        { id: 'other', title: '工具链', children: [] },
+      ],
+    },
+  ],
+};
+
 describe('diffRows', () => {
-  it('maps create to green add and keeps its url', () => {
-    const rows = diffRows([{ kind: 'create', tempId: 't', parentId: 'p', title: 'Deno', url: 'https://deno.land' } as Change], (id) => (id === 'p' ? '书签栏' : null));
+  it('maps create to green add and resolves its full folder path', () => {
+    const rows = diffRows(
+      [{ kind: 'create', tempId: 't', parentId: 'dev', title: 'Deno', url: 'https://deno.land' } as Change],
+      () => null,
+      SNAP,
+    );
     expect(rows[0]?.kind).toBe('add');
-    expect(rows[0]?.path).toBe('书签栏');
+    expect(rows[0]?.path).toBe('书签栏 / 开发');
     expect(rows[0]?.label).toBe('Deno');
     expect(rows[0]?.url).toBe('https://deno.land');
+  });
+
+  it('resolves the full path for a remove and fromPath for a move', () => {
+    const rows = diffRows(
+      [
+        { kind: 'remove', id: 'book' } as Change,
+        { kind: 'move', id: 'book', parentId: 'other', fromParentId: 'dev' } as Change,
+      ],
+      () => null,
+      SNAP,
+    );
+    expect(rows[0]?.path).toBe('书签栏 / 开发');
+    expect(rows[1]?.path).toBe('书签栏 / 工具链');
+    expect(rows[1]?.fromPath).toBe('书签栏 / 开发');
+  });
+
+  it('uses the node title from the snapshot for a move and a remove', () => {
+    const rows = diffRows(
+      [
+        { kind: 'move', id: 'book', parentId: 'other', fromParentId: 'dev' } as Change,
+        { kind: 'remove', id: 'book' } as Change,
+      ],
+      () => null,
+      SNAP,
+    );
+    expect(rows[0]?.label).toBe('a');
+    expect(rows[1]?.label).toBe('a');
   });
 
   it('keeps the url on an update and drops it on a remove', () => {

@@ -68,7 +68,10 @@ export interface RemoveChange {
 export interface MoveChange {
   kind: 'move';
   id: string;
+  /** The new parent folder. */
   parentId: string;
+  /** The folder it moved out of, when the diff knows it. */
+  fromParentId?: string;
   index?: number;
 }
 

@@ -50,6 +50,7 @@ export function diffSnapshots(base: Snapshot, target: Snapshot): ChangeSet {
     const isParent = parent?.id ?? null;
     if (wasParent === isParent) continue;
     const change: Change = { kind: 'move', id: node.id, parentId: isParent ?? '' };
+    if (wasParent) change.fromParentId = wasParent;
     if (node.index !== undefined) change.index = node.index;
     changes.push(change);
     moved.add(node.id);
