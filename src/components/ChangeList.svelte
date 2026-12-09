@@ -28,8 +28,13 @@
         {row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : '~'}
       </span>
       <span class="body">
-        <span class="path">{row.path}</span>
-        <span class="label">{row.label}</span>
+        <span class="top">
+          <span class="path">{row.path}</span>
+          <span class="label">{row.label}</span>
+        </span>
+        {#if row.url}
+          <span class="url" title={row.url}>{row.url}</span>
+        {/if}
       </span>
     </li>
   {/each}
@@ -73,9 +78,15 @@
   .body {
     flex: 1;
     min-width: 0;
+    display: grid;
+    gap: 1px;
+  }
+
+  .top {
     display: flex;
     align-items: baseline;
     gap: 8px;
+    min-width: 0;
   }
 
   .path {
@@ -90,6 +101,15 @@
   }
 
   .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .url {
+    color: inherit;
+    opacity: 0.7;
+    font-size: var(--text-xs);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

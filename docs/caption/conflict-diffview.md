@@ -93,3 +93,9 @@
 - 冲突 UI：单列三色，基线=插件数据 ✅
 - 逐条并入 / 忽略全部 ✅（探针勾选第一行合并成功）
 - 真实模型、真实第三方 WebDAV：仍未测。
+## 7. 变更行显示 name + url
+
+- Task: 用户要求"变动的时候信息显示的全一些，name url 都显示"。
+- Decided: `DiffRow` 增加 `url` 字段；create/update 带 url 时渲染成第二行（`.url`，省略号截断但带 `title` 悬停可看全），move/remove 无 url 保持一行。
+- Evidence（真实浏览器）: 绿色行渲染 `+ 书签栏 Remote only` 下方紧跟 `https://remote.test/`（截图 `pock-smoke-url-conflict.png`）；`tests/diffview.test.ts` 6 passed（新增 create 带 url、update 带 url、remove 无 url 三条断言）。
+- Outcome: done

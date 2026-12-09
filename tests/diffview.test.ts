@@ -3,11 +3,21 @@ import type { Change } from '../src/lib/bookmarks/types';
 import { diffRows, diffStats } from '../src/lib/sync/diffview';
 
 describe('diffRows', () => {
-  it('maps create to green add', () => {
+  it('maps create to green add and keeps its url', () => {
     const rows = diffRows([{ kind: 'create', tempId: 't', parentId: 'p', title: 'Deno', url: 'https://deno.land' } as Change], (id) => (id === 'p' ? '书签栏' : null));
     expect(rows[0]?.kind).toBe('add');
     expect(rows[0]?.path).toBe('书签栏');
     expect(rows[0]?.label).toBe('Deno');
+    expect(rows[0]?.url).toBe('https://deno.land');
+  });
+
+  it('keeps the url on an update and drops it on a remove', () => {
+    const rows = diffRows([
+      { kind: 'update', id: 'node1', title: 'Renamed', url: 'https://x.test/' } as Change,
+      { kind: 'remove', id: 'abc123' } as Change,
+    ]);
+    expect(rows[0]?.url).toBe('https://x.test/');
+    expect(rows[1]?.url).toBeUndefined();
   });
 
   it('maps remove to red del and move/update to yellow mod', () => {

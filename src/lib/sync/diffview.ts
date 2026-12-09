@@ -17,6 +17,8 @@ export interface DiffRow {
   path: string;
   /** Human label: title for create/update, id tail for move/remove. */
   label: string;
+  /** The page url, when the change carries one (create/update). */
+  url?: string;
   /** The underlying change, kept so the row can be acted on later. */
   change: Change;
 }
@@ -43,6 +45,7 @@ export function diffRows(changes: Change[], resolveTitle: (id: string) => string
     kind: KIND_OF[change.kind],
     path: pathOf(change, resolveTitle),
     label: describeChange(change).label,
+    url: change.kind === 'create' || change.kind === 'update' ? change.url : undefined,
     change,
   }));
 }
