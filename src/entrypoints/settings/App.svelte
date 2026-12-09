@@ -273,38 +273,26 @@
     {#if outcome?.action === 'conflict'}
       <div class="conflict" role="alert" transition:fade={{ duration: 160 }}>
         <strong>{i18n.t('settings.conflict.title')}</strong>
-        <p>{i18n.t('settings.conflict.body', { local: outcome.localChanges.length, remote: outcome.remoteChanges.length })}</p>
+        <p>{i18n.t('settings.conflict.body', { count: outcome.remoteChanges.length })}</p>
         <div class="actions">
-          <button type="button" onclick={() => resolve('local')} disabled={busy !== null}>
-            {i18n.t('settings.conflict.keepLocal')}
-          </button>
-          <button type="button" onclick={() => resolve('remote')} disabled={busy !== null}>
-            {i18n.t('settings.conflict.keepRemote')}
-          </button>
           <button type="button" class="ghost" onclick={() => (showDetails = !showDetails)}>
             {showDetails ? i18n.t('settings.conflict.hideDetails') : i18n.t('settings.conflict.details')}
           </button>
         </div>
 
         {#if showDetails}
-          {@const local = diffRows(outcome?.localChanges ?? [], (id) => titleIndex.get(id) ?? null)}
           {@const remote = diffRows(outcome?.remoteChanges ?? [], (id) => titleIndex.get(id) ?? null)}
-          <div class="conflict-diff">
-            <div class="diff-col">
-              <h4>{i18n.t('settings.conflict.local')} · {local.length}</h4>
-              <ChangeList rows={local} />
-            </div>
-            <div class="diff-col">
-              <h4>{i18n.t('settings.conflict.remote')} · {remote.length}</h4>
-              <ChangeList rows={remote} selectable selected={kept} ontoggle={(key) => (kept.has(key) ? kept.delete(key) : kept.add(key))} />
-            </div>
-          </div>
+          <ChangeList rows={remote} selectable selected={kept} ontoggle={(key) => (kept.has(key) ? kept.delete(key) : kept.add(key))} />
+
           <div class="actions diff-actions">
             <button type="button" onclick={() => { kept.clear(); for (const row of remote) kept.add(row.key); }}>
               {i18n.t('diff.pickAll')}
             </button>
             <button type="button" onclick={() => { kept.clear(); for (const row of remote) if (!kept.has(row.key)) kept.add(row.key); }}>
               {i18n.t('diff.pickInverse')}
+            </button>
+            <button type="button" onclick={() => resolveSelected(new Set())}>
+              {i18n.t('diff.ignoreAll')}
             </button>
             <span class="chip warn" role="status">
               {kept.size === 0

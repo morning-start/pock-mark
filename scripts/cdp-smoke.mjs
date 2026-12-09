@@ -190,41 +190,43 @@ async function main() {
       const first = await chrome.runtime.sendMessage({ type: 'sync:run' });
       const snap = await (await fetch('http://127.0.0.1:8765/dav/snapshot.json')).json();
       const bar = snap.roots.find((r) => r.id === '1') || snap.roots[0];
-      const created = await chrome.runtime.sendMessage({
+      // 插件数据 = 基线；本地也动一下（加一条 local-only，产生"两边都改"），但 UI 只展示远端列
+      const localAdd = await chrome.runtime.sendMessage({
         type: 'bookmarks:apply',
-        changes: [
-          { kind: 'create', tempId: 'local-1', parentId: String(bar.id), title: 'Local only', url: 'https://local.test/' },
-          { kind: 'update', id: String(bar.children[0].id), title: (bar.children[0].title ?? '') + ' 2' },
-        ],
+        changes: [{ kind: 'create', tempId: 'local-1', parentId: String(bar.id), title: 'Local only', url: 'https://local.test/' }],
         label: 'test',
       });
+      // 只改远端：新建 + 改名第一行 + 删除第二行
       const remote = JSON.parse(JSON.stringify(snap));
       const remoteBar = remote.roots.find((r) => r.id === bar.id) || remote.roots[0];
       remoteBar.children = remoteBar.children.concat([{ id: 'remote-1', parentId: String(remoteBar.id), title: 'Remote only', url: 'https://remote.test/', addDate: 1700000000 }]);
-      remoteBar.children.splice(1, 1); // remote removed the second bookmark
+      remoteBar.children[0].title = (remoteBar.children[0].title ?? '') + ' 2';
+      remoteBar.children.splice(1, 1);
       await fetch('http://127.0.0.1:8765/dav/snapshot.json', { method: 'PUT', body: JSON.stringify(remote) });
-      return JSON.stringify({ first: first?.data?.outcome?.action, created: created?.ok, err: first?.error || created?.error || null });
+      return JSON.stringify({ first: first?.data?.outcome?.action, local: localAdd?.ok, err: first?.error || localAdd?.error || null });
     })()`);
     console.log('setup:', setup);
 
     await go('settings.html');
     await clickButton('立即同步');
-    const conflictShown = await waitFor('document.body.innerText.includes("本地与远端都改过")', 12000);
+    const conflictShown = await waitFor('document.body.innerText.includes("云端有新变更")', 12000);
     record('sync reports a conflict', conflictShown, String(await text()).slice(-120));
     const opened = await clickButton('先看看差在哪');
-    const details = opened && (await waitFor('document.querySelector(".conflict-diff") !== null', 5000));
+    const details = opened && (await waitFor('document.querySelector(".change-list") !== null', 5000));
     record('conflict details expand', Boolean(details));
     const detailText = String(await text());
-    const hasGreen = detailText.includes('本地 ·') || detailText.includes('远端 ·');
     const hasRed = /删除|−/.test(detailText);
     const hasYellow = /修改|~/.test(detailText);
-    record('three colors present (green/red/yellow rows)', hasGreen && (detailText.includes('+') || hasRed || hasYellow), detailText.slice(-120));
+    const hasGreen = detailText.includes('Remote only');
+    const singleCol = !detailText.includes('本地 ·') && !detailText.includes('远端 ·');
+    record('single column (no local/server split)', singleCol, detailText.slice(-120));
+    record('three colors from the server column', hasGreen && hasRed && hasYellow, detailText.slice(-140));
     console.log('details:', detailText.slice(-300));
     console.log('shot', await shot('conflict'));
 
     // pick the first remote row, then keep it
     const picked = await evaluate(`(() => {
-      const boxes = document.querySelectorAll('.diff-col:last-child .change-list input[type=checkbox]');
+      const boxes = document.querySelectorAll('.change-list input[type=checkbox]');
       if (!boxes.length) return 0;
       boxes[0].click();
       return boxes.length;

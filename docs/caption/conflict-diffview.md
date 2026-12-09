@@ -68,3 +68,28 @@
 ## 收尾
 
 三色 diff 完成：删=红、增=绿、改=黄，本地/远端两列对照，可逐条保留后合并，所有写入仍走 `applyChanges` 可撤销。
+## 6. 改单列 + 基线=插件数据
+
+- Task: 用户反馈"不要这种左右两边，只有一列就够了。基线永远是插件数据"。
+- Saw: 上一版冲突箱是"本地 / 远端"两列对照，用户不想要；语义上插件数据应始终是基准，不该被当作"一边"参与并列。
+- Decided: 冲突箱改成**单列**——只显示"云端相对插件基线的变更"（红绿黄三色），插件数据保持不动；操作变为"勾选想要并入的"或"忽略全部，插件数据为准"。写路径不变（仍走 `applyChanges`，可撤销）；`resolveSelected(空集)` 正好实现"忽略全部=把插件数据写成新 base"。
+- Did:
+  - `settings/App.svelte` 冲突区：删掉本地/远端两列，改单 `ChangeList`（远端列，可勾选）；按钮改为 全选 / 反选 / 忽略全部，插件数据为准 / 保留勾选的 N 条；标题改"云端有新变更"，说明改"云端有 N 项变更（相对插件基线）。插件数据保持不变…"。
+  - 探针 setup：本地加一条（产生真的"两边都改"），远端新建+改名+删除 → 单列里三色齐全且只来自远端。
+  - 探针断言：不再找 `.conflict-diff`（单列没有该容器），改找 `.change-list`；勾选选择器去掉 `.diff-col:last-child`。
+- Evidence（真实浏览器，构造分歧）:
+  ```
+  PASS  sync reports a conflict
+  PASS  conflict details expand
+  PASS  single column (no local/server split)
+  PASS  three colors from the server column    − #9（红） + Remote only（绿） ~ Svelte Docs 2（黄）
+  PASS  keep-selected merges the remote change
+  ```
+  截图 `pock-smoke-1c4-conflict.png`：单列、三色、底部"忽略全部，插件数据为准"。
+- Outcome: done
+
+## 验证现状
+
+- 冲突 UI：单列三色，基线=插件数据 ✅
+- 逐条并入 / 忽略全部 ✅（探针勾选第一行合并成功）
+- 真实模型、真实第三方 WebDAV：仍未测。
