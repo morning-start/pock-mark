@@ -84,12 +84,32 @@ describe('diffSnapshots', () => {
     expect(diffSnapshots(BASE, target).changes).toEqual([{ kind: 'update', id: 'a', title: 'Renamed' }]);
   });
 
-  it('re-points a bookmark url', () => {
+  it('treats a url change as remove + create (url is the identity)', () => {
     const target = snap([
       { ...BASE.roots[0]!, children: [{ ...BASE.roots[0]!.children![0]!, url: 'https://new.test' }, BASE.roots[0]!.children![1]!] },
       BASE.roots[1]!,
     ]);
-    expect(diffSnapshots(BASE, target).changes).toEqual([{ kind: 'update', id: 'a', url: 'https://new.test' }]);
+    expect(diffSnapshots(BASE, target).changes).toEqual([
+      { kind: 'remove', id: 'a' },
+      { kind: 'create', tempId: 'a', parentId: 'bar', title: 'A', url: 'https://new.test', index: 0 },
+    ]);
+  });
+
+  it('treats a changed title as an update (same url = same bookmark)', () => {
+    const target = snap([
+      { ...BASE.roots[0]!, children: [{ ...BASE.roots[0]!.children![0]!, title: 'Renamed A' }, BASE.roots[0]!.children![1]!] },
+      BASE.roots[1]!,
+    ]);
+    expect(diffSnapshots(BASE, target).changes).toEqual([{ kind: 'update', id: 'a', title: 'Renamed A' }]);
+  });
+
+  it('treats the same url under a different id as the same bookmark (no remove+create)', () => {
+    // both snapshots carry https://a.test but with different node ids — same bookmark
+    const target = snap([
+      { ...BASE.roots[0]!, children: [{ ...BASE.roots[0]!.children![0]!, id: 'other-id-a' }, BASE.roots[0]!.children![1]!] },
+      BASE.roots[1]!,
+    ]);
+    expect(diffSnapshots(BASE, target).changes).toEqual([]);
   });
 
   it('reorders two siblings with a single move, not one per sibling', () => {
