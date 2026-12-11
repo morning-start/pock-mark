@@ -125,3 +125,27 @@
 - 逐条并入 / 忽略全部 ✅
 - 常规冒烟 17 passed；冲突探针 5 passed。
 - 真实模型、真实第三方 WebDAV：仍未测。
+## 9. url 作为书签主键（改名 / 移动 vs 删除 + 新增）
+
+- Task: 用户要求"以 url 为主键，所以改变有改名和改文件夹两种。如果 url 变动为删除、新增"。
+- Saw: 旧 diff 以 **id** 匹配书签，url 变了算 `update`。这有两个问题：(1) 语义不对——url 才是书签的身份；(2) 同一 url 在两端 id 不同（重装、导入、异机）时会被误判成"删旧的 + 增新的"。
+- Decided: 重写 `diffSnapshots` 的匹配基准——**书签（有 url）按 url 匹配，文件夹（无 url）仍按 id**：
+  - 同 url + 标题变 → `update`（改名）
+  - 同 url + 文件夹变 → `move`（改文件夹）
+  - url 只在一端 → 旧 url `remove` + 新 url `create`（url 变了 = 删除 + 新增）
+  - 同 url 不同 id → 视为同一书签（不误判删 + 增）
+- Did: `diff.ts` 全重写（urlKey 归一化：去空格、小写、去尾斜杠）；删除了旧 id 匹配逻辑。
+- Evidence（单测）: 241 passed；新增 3 条——url 变化=remove+create、同 url 标题变=update、**同 url 不同 id=无变更**。
+- Evidence（真实浏览器，冲突探针）: 冲突列表显示 `+ 归档`、`~ Svelte Docs 书签栏 → 子夹`、`~ WXT Guide`、`~ Local file`，单列三色 + 文件夹结构不变，探针 5 passed；常规冒烟 17 passed。
+- 过程中修掉的两个 bug：
+  1. 文件夹删除覆盖逻辑把文件夹**自身**也标记 covered → 整夹删除时输出空；改成"只盖后代，文件夹自身保留在 remove"。
+  2. 重写时漏调 `reorderChanges`，同夹排序变化不产 move → 补回。
+- Outcome: done
+
+## 验证现状
+
+- diff 主键：书签=url，文件夹=id ✅
+- 冲突 UI：单列三色 + 完整文件夹路径 + 节点标题 + 移动箭头 + url ✅
+- 逐条并入 / 忽略全部 ✅
+- 常规冒烟 17 passed；冲突探针 5 passed。
+- 真实模型、真实第三方 WebDAV：仍未测。

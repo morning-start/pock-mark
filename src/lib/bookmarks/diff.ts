@@ -1,5 +1,6 @@
 import type { Change, ChangeSet, Snapshot, SnapshotNode } from './types';
 import { indexSnapshot } from './snapshot';
+import { normalizeUrl } from './url';
 
 /**
  * Minimal changeset that turns `base` into `target`.
@@ -118,9 +119,9 @@ export function diffSnapshots(base: Snapshot, target: Snapshot): ChangeSet {
   return { changes };
 }
 
-/** Bookmark primary key: normalized url. */
+/** Bookmark primary key: normalized url (see url.ts). */
 function urlKey(url: string): string {
-  return url.trim().toLowerCase().replace(/\/$/, '');
+  return normalizeUrl(url);
 }
 
 function bookmarkCreate(node: SnapshotNode, parent: SnapshotNode | null): Change {

@@ -24,9 +24,16 @@ import { parseAgentAnswer, restrictToSent } from '../lib/agent/schema';
 import { buildPreview } from '../lib/agent/preview';
 import type { AgentConfigShape, AgentRequest, AgentSuggestionReply } from '../lib/agent/messages';
 import type { SnapshotNode } from '../lib/bookmarks/types';
+import { buildMenuPlan, findBookmarkByUrl } from '../lib/bookmarks/menus';
+import { resolveLocale, translate } from '../lib/i18n/messages';
 
 const CONFIG_KEY = 'syncConfig';
 const STATE_KEY = 'syncState';
+const RECENT_KEY = 'menuRecentFolders';
+const MENU_ROOT = 'pockmark:save';
+const MENU_OPEN = 'pockmark:open';
+const MENU_NEW = 'pockmark:new';
+const MENU_SAVE_PREFIX = 'pockmark:folder:';
 
 export default defineBackground(() => {
   const { version } = browser.runtime.getManifest();
@@ -36,6 +43,23 @@ export default defineBackground(() => {
   const undoStack = new UndoStack(50);
 
   void applyAlarm();
+  void rebuildMenus();
+
+  // The menu is a projection of the tree, so it is rebuilt whenever the tree
+  // changes — debounced, because a batch apply fires dozens of events.
+  let menuTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleMenuRebuild = () => {
+    if (menuTimer) clearTimeout(menuTimer);
+    menuTimer = setTimeout(() => {
+      menuTimer = null;
+      void rebuildMenus();
+    }, 1500);
+  };
+  browser.bookmarks.onCreated.addListener(scheduleMenuRebuild);
+  browser.bookmarks.onRemoved.addListener(scheduleMenuRebuild);
+  browser.bookmarks.onChanged.addListener(scheduleMenuRebuild);
+
+  attachMenuListener();
 
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name !== ALARM_NAME) return;
@@ -124,6 +148,215 @@ export default defineBackground(() => {
       return { ok: false, error: error.message };
     }
   });
+
+  const locale = resolveLocale(browser.i18n.getUILanguage());
+  const t = (key: Parameters<typeof translate>[1], params: Record<string, string | number> = {}) =>
+    translate(locale, key, params);
+
+  type MenuInfoShape = {
+    menuItemId: string;
+    pageUrl?: string;
+    linkUrl?: string;
+    selectionText?: string;
+  };
+
+  type MenusApi = {
+    create(details: { id: string; title: string; contexts: string[]; parentId?: string }): void;
+    removeAll(): Promise<void> | void;
+    onClicked: { addListener(listener: (info: unknown) => void): void };
+  };
+
+  /** `menus` is missing from the shipped browser typings, so it is reached through one narrow facade. */
+  function menusApi(): MenusApi | null {
+    const holder = browser as unknown as { menus?: MenusApi; contextMenus?: MenusApi };
+    return holder.menus ?? holder.contextMenus ?? null;
+  }
+
+  function asMenuInfo(value: unknown): MenuInfoShape | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const info = value as { menuItemId?: unknown; pageUrl?: unknown; linkUrl?: unknown; selectionText?: unknown };
+    if (typeof info.menuItemId !== 'string') return null;
+    return {
+      menuItemId: info.menuItemId,
+      ...(typeof info.pageUrl === 'string' ? { pageUrl: info.pageUrl } : {}),
+      ...(typeof info.linkUrl === 'string' ? { linkUrl: info.linkUrl } : {}),
+      ...(typeof info.selectionText === 'string' ? { selectionText: info.selectionText } : {}),
+    };
+  }
+
+  function attachMenuListener(): void {
+    menusApi()?.onClicked.addListener((info) => {
+      const parsed = asMenuInfo(info);
+      if (parsed) void handleMenuClick(parsed);
+    });
+  }
+
+  /**
+   * One click from the context menu. Url identity is the rule (design D1): an
+   * existing url is never duplicated — it is reported instead.
+   */
+  async function handleMenuClick(info: MenuInfoShape): Promise<void> {
+    if (info.menuItemId === MENU_OPEN) {
+      await browser.tabs.create({ url: browser.runtime.getURL('/manager.html') });
+      return;
+    }
+    if (!info.menuItemId.startsWith(MENU_SAVE_PREFIX)) return;
+
+    const key = info.menuItemId.slice(MENU_SAVE_PREFIX.length);
+    const url = info.linkUrl ?? info.pageUrl ?? '';
+    if (!url) {
+      await flashBadge('!', t('menus.noUrl'));
+      return;
+    }
+
+    try {
+      const snapshot = toSnapshot(await api.getTree());
+      const existing = findBookmarkByUrl(snapshot, url);
+      if (existing) {
+        await flashBadge('!', t('menus.duplicate', { title: existing.title }));
+        logger.info('menu save skipped: already saved', { host: hostOf(url) });
+        return;
+      }
+
+      const folderId = key === 'new' ? await ensureDefaultFolder() : key;
+      const title = (info.selectionText ?? '').trim().slice(0, 120) || hostOf(url) || url;
+      const entry = await applyChanges(api, [{ kind: 'create', tempId: 'menu-save', parentId: folderId, title, url }], {
+        label: 'menu:save',
+      });
+      undoStack.push(entry);
+      await rememberFolder(folderId);
+      await flashBadge('✓', t('menus.saved', { folder: titleOf(snapshot, folderId) }));
+      logger.info('menu save created a bookmark', { host: hostOf(url) });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      await flashBadge('!', t('menus.failed', { reason }));
+      logger.error('menu save failed', { reason });
+    }
+  }
+
+  /** "New folder" in the menu: reuse a folder of that name, else create one in the first root. */
+  async function ensureDefaultFolder(): Promise<string> {
+    const wanted = t('menus.newFolder');
+    const before = toSnapshot(await api.getTree());
+    const existing = findFolderByTitle(before.roots, wanted);
+    if (existing) return existing.id;
+    const bar = before.roots[0];
+    if (!bar) throw new Error('no bookmark root');
+    const entry = await applyChanges(api, [{ kind: 'create', tempId: 'menu-folder', parentId: bar.id, title: wanted }], {
+      label: 'menu:new-folder',
+    });
+    undoStack.push(entry);
+    const after = toSnapshot(await api.getTree());
+    const created = findFolderByTitle(after.roots, wanted);
+    if (!created) throw new Error('folder was not created');
+    return created.id;
+  }
+
+  function findFolderByTitle(nodes: SnapshotNode[], title: string): SnapshotNode | null {
+    for (const node of nodes) {
+      if (!node.url && node.title === title) return node;
+      if (node.children) {
+        const hit = findFolderByTitle(node.children, title);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  }
+
+  function titleOf(snapshot: { roots: SnapshotNode[] }, id: string): string {
+    for (const node of snapshot.roots) {
+      if (node.id === id) return node.title;
+      if (node.children) {
+        const hit = titleOf({ roots: node.children }, id);
+        if (hit) return hit;
+      }
+    }
+    return '';
+  }
+
+  async function rememberFolder(folderId: string): Promise<void> {
+    const recent = await loadRecent();
+    const next = [folderId, ...recent.filter((id) => id !== folderId)].slice(0, 5);
+    await browser.storage.local.set({ [RECENT_KEY]: next });
+  }
+
+  async function loadRecent(): Promise<string[]> {
+    const stored = (await browser.storage.local.get(RECENT_KEY)) as { [RECENT_KEY]?: string[] };
+    return stored[RECENT_KEY] ?? [];
+  }
+
+  type BadgeAction = {
+    setBadgeText?(details: { text: string }): Promise<void> | void;
+    setBadgeBackgroundColor?(details: { color: string }): Promise<void> | void;
+    setTitle?(details: { title: string }): Promise<void> | void;
+  };
+
+  /** MV3 exposes action; the Firefox MV2 build exposes browserAction. */
+  function actionApi(): BadgeAction | null {
+    const holder = browser as unknown as { action?: BadgeAction; browserAction?: BadgeAction };
+    return holder.action ?? holder.browserAction ?? null;
+  }
+
+  let badgeTimer: ReturnType<typeof setTimeout> | null = null;
+  async function flashBadge(text: string, title: string): Promise<void> {
+    const action = actionApi();
+    if (!action) return;
+    try {
+      await action.setBadgeBackgroundColor?.({ color: text === '✓' ? '#1f7a4d' : '#b4453a' });
+      await action.setBadgeText?.({ text });
+      await action.setTitle?.({ title });
+    } catch (cause) {
+      logger.warn('badge unavailable', { reason: cause instanceof Error ? cause.message : String(cause) });
+    }
+    if (badgeTimer) clearTimeout(badgeTimer);
+    badgeTimer = setTimeout(() => {
+      badgeTimer = null;
+      void action.setBadgeText?.({ text: '' });
+    }, 3000);
+  }
+
+  function hostOf(url: string): string {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return '';
+    }
+  }
+
+  /**
+   * Rebuild the context menu from the current tree. The menu is derived state:
+   * a stale item pointing at a deleted folder would be a dead end, so the whole
+   * tree is replaced rather than patched.
+   */
+  async function rebuildMenus(): Promise<void> {
+    const menus = menusApi();
+    if (!menus) return;
+    try {
+      const snapshot = toSnapshot(await api.getTree());
+      const plan = buildMenuPlan(snapshot, { recentIds: await loadRecent() });
+      await menus.removeAll();
+      menus.create({ id: MENU_ROOT, title: t('menus.saveRoot'), contexts: ['page', 'link'] });
+      for (const folder of plan.folders) {
+        menus.create({
+          id: MENU_SAVE_PREFIX + folder.id,
+          parentId: MENU_ROOT,
+          title: folder.title || '—',
+          contexts: ['page', 'link'],
+        });
+      }
+      if (plan.empty) {
+        menus.create({
+          id: MENU_SAVE_PREFIX + 'new',
+          parentId: MENU_ROOT,
+          title: t('menus.newFolder'),
+          contexts: ['page', 'link'],
+        });
+      }
+      menus.create({ id: MENU_OPEN, title: t('menus.openManager'), contexts: ['page', 'link'] });
+    } catch (cause) {
+      logger.error('menu rebuild failed', { reason: cause instanceof Error ? cause.message : String(cause) });
+    }
+  }
 
   async function runSync(): Promise<{ outcome: Awaited<ReturnType<typeof syncOnce>>; state: SyncState }> {
     const client = await configuredClient();

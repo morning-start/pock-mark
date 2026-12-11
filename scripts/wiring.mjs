@@ -160,9 +160,62 @@ for (const catalogue of CATALOGUES) {
   }
 }
 
+// ---- declared permissions must be used ----
+// The manifest is a promise. A permission nothing in src/ touches is the same
+// false completion as an unwired module: the API surface exists on paper only.
+// Permissions with no direct API (unlimitedStorage, activeTab) are allowlisted.
+// A permission counts as used when src/ touches its namespace (`.menus`,
+// `.bookmarks`) or, for favicon, the documented endpoint. Anything accessed
+// through a typed facade still contains the `.name` token, so the check stays
+// structural rather than tied to one call shape.
+const PERMISSION_API = {
+  bookmarks: /\.bookmarks\b/,
+  storage: /\.storage\b/,
+  alarms: /\.alarms\b/,
+  menus: /\.menus\b/,
+  contextMenus: /\.contextMenus\b/,
+  action: /\.action\b/,
+  tabs: /\.tabs\b/,
+  scripting: /\.scripting\b/,
+  notifications: /\.notifications\b/,
+  cookies: /\.cookies\b/,
+  favicon: /_favicon/,
+};
+const NOT_PERMISSIONS = new Set(['firefox', 'chrome', 'edge', 'safari', 'chromium']);
+
+function declaredPermissions() {
+  const config = join(ROOT, 'wxt.config.ts');
+  if (!existsSync(config)) return [];
+  const source = readFileSync(config, 'utf8');
+  const start = source.indexOf('permissions:');
+  if (start < 0) return [];
+  const end = source.indexOf(']', start);
+  const slice = end > start ? source.slice(start, end) : source.slice(start);
+  const found = [...slice.matchAll(/'([A-Za-z][A-Za-z0-9]*)'/g)]
+    .map((match) => match[1])
+    .filter((name) => !NOT_PERMISSIONS.has(name));
+  return [...new Set(found)];
+}
+
+const permissionsWithoutApi = new Set((allowlist.permissionsWithoutApi ?? []).map(String));
+const declared = declaredPermissions();
+const unusedPermissions = [];
+const unknownPermissions = [];
+const allSource = modules.map((file) => readFileSync(file, 'utf8')).join('\n');
+for (const permission of declared) {
+  if (permissionsWithoutApi.has(permission)) continue;
+  const pattern = PERMISSION_API[permission];
+  if (!pattern) {
+    unknownPermissions.push(permission);
+    continue;
+  }
+  if (!pattern.test(allSource)) unusedPermissions.push(permission);
+}
+
 console.log(
   `wiring: ${modules.length} modules (${entrypoints.length} entrypoints), ` +
-    `todo=${todo.length} maxTodo=${maxTodo} keep=${keep.length} ${catalogueSummary.join(' ')}`,
+    `todo=${todo.length} maxTodo=${maxTodo} keep=${keep.length} ` +
+    `permissions=${declared.length} unusedPermissions=${unusedPermissions.length} ${catalogueSummary.join(' ')}`,
 );
 for (const key of todo) console.log(`  todo  ${key}`);
 for (const key of keep) console.log(`  keep  ${key}`);
@@ -178,6 +231,16 @@ if (stale.length > 0) {
 }
 if (todo.length > maxTodo) {
   console.error(`wiring: todo=${todo.length} exceeds maxTodo=${maxTodo} — the ratchet only goes down`);
+  status = 1;
+}
+if (unusedPermissions.length > 0) {
+  console.error(`wiring: ${unusedPermissions.length} declared permission(s) never used in src/ — implement them or drop them from the manifest:`);
+  for (const permission of unusedPermissions) console.error(`  unused ${permission}`);
+  status = 1;
+}
+if (unknownPermissions.length > 0) {
+  console.error(`wiring: unknown permission(s) — add them to PERMISSION_API or allowlist.permissionsWithoutApi:`);
+  for (const permission of unknownPermissions) console.error(`  unknown ${permission}`);
   status = 1;
 }
 if (unregisteredCodes.length > 0) {

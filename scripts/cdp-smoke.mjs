@@ -181,71 +181,46 @@ async function main() {
   };
 
   const conflictMode = arg('conflict', 'no') !== 'no';
+  const menusMode = arg('menus', 'no') !== 'no';
 
-  if (conflictMode) {
-    await go('manager.html'); // chrome.* 只在扩展页面里可用
-    // 造一次真实分歧：先推一次建立基线，本地加一条，再把远端快照改掉，然后同步。
-    const setup = await evaluate(`(async () => {
-      await chrome.storage.local.set({ syncConfig: { url: 'http://127.0.0.1:8765/dav/', username: '', password: '', intervalMinutes: 0 } });
-      const first = await chrome.runtime.sendMessage({ type: 'sync:run' });
-      const snap = await (await fetch('http://127.0.0.1:8765/dav/snapshot.json')).json();
-      const bar = snap.roots.find((r) => r.id === '1') || snap.roots[0];
-      // 插件数据 = 基线；本地也动一下（加一条 local-only，产生"两边都改"），但 UI 只展示远端列
-      const localAdd = await chrome.runtime.sendMessage({
-        type: 'bookmarks:apply',
-        changes: [{ kind: 'create', tempId: 'local-1', parentId: String(bar.id), title: 'Local only', url: 'https://local.test/' }],
-        label: 'test',
+  if (menusMode) {
+    await go('manager.html');
+    const pageUrl = String(await evaluate('location.href'));
+    const extensionId = pageUrl.startsWith('chrome-extension://') ? new URL(pageUrl).host : '';
+    console.log('extensionId:', extensionId);
+    await sleep(1200);
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    const sw = extensionId
+      ? list.find((target) => target.type === 'service_worker' && String(target.url).includes(extensionId))
+      : null;
+    if (!sw) {
+      record('context menu registered in the service worker', false, `no worker for ${extensionId || 'unknown id'}`);
+    } else {
+      const client = connect(sw.webSocketDebuggerUrl);
+      const diag = await client.call('Runtime.evaluate', {
+        expression: `JSON.stringify({
+          perms: chrome.runtime.getManifest().permissions,
+          menus: typeof chrome.contextMenus,
+          namespaces: Object.keys(chrome).filter((k) => /menu/i.test(k)),
+        })`,
+        returnByValue: true,
       });
-      // 只改远端：新建"归档/子夹"，把原第一条移进 子夹（→ 黄 move），删掉原第三条（→ 红 delete）
-      const remote = JSON.parse(JSON.stringify(snap));
-      const remoteBar = remote.roots.find((r) => r.id === bar.id) || remote.roots[0];
-      const archive = { id: 'remote-arch', parentId: String(remoteBar.id), title: '归档', children: [
-        { id: 'remote-sub', parentId: 'remote-arch', title: '子夹', children: [] },
-      ] };
-      const moved = remoteBar.children[0];
-      remoteBar.children = [archive, ...remoteBar.children.slice(1, 3)];
-      archive.children[0].children = [moved];
-      remoteBar.children.splice(3, 1); // 删掉原第三条
-      await fetch('http://127.0.0.1:8765/dav/snapshot.json', { method: 'PUT', body: JSON.stringify(remote) });
-      return JSON.stringify({ first: first?.data?.outcome?.action, local: localAdd?.ok, err: first?.error || localAdd?.error || null });
-    })()`);
-    console.log('setup:', setup);
-
-    await go('settings.html');
-    await clickButton('立即同步');
-    const conflictShown = await waitFor('document.body.innerText.includes("云端有新变更")', 12000);
-    record('sync reports a conflict', conflictShown, String(await text()).slice(-120));
-    const opened = await clickButton('先看看差在哪');
-    const details = opened && (await waitFor('document.querySelector(".change-list") !== null', 5000));
-    record('conflict details expand', Boolean(details));
-    const detailText = String(await text());
-    // 直接调 diffview，看真实 change 与快照
-    const debug = await evaluate(`(async () => {
-      const snap = await chrome.runtime.sendMessage({ type: 'bookmarks:snapshot' });
-      return JSON.stringify((snap.data?.snapshot?.roots ?? []).map(r => ({ id: r.id, title: r.title })));
-    })()`);
-    console.log('rootIds:', debug);
-    const hasMark = /[\+−~→]/.test(detailText);
-    const hasFolderPath = /书签栏|其他书签/.test(detailText);
-    const hasMoveArrow = detailText.includes('→');
-    const singleCol = !detailText.includes('本地 ·') && !detailText.includes('远端 ·');
-    record('single column (no local/server split)', singleCol, detailText.slice(-120));
-    record('changed rows show kind marks, folder paths and move arrows', hasMark && hasFolderPath && hasMoveArrow, detailText.slice(-140));
-    console.log('details:', detailText.slice(-300));
-    console.log('shot', await shot('conflict'));
-
-    // pick the first remote row, then keep it
-    const picked = await evaluate(`(() => {
-      const boxes = document.querySelectorAll('.change-list input[type=checkbox]');
-      if (!boxes.length) return 0;
-      boxes[0].click();
-      return boxes.length;
-    })()`);
-    console.log('remote rows:', picked);
-    await sleep(400);
-    const applyClicked = await clickButton('保留勾选的 1 条');
-    const merged = applyClicked && (await waitFor('document.body.innerText.includes("已按勾选合并")', 8000));
-    record('keep-selected merges the remote change', Boolean(merged), applyClicked ? '' : 'apply button not found');
+      console.log('swDiag:', String(diag.result?.result?.value ?? ''));
+      const probe = await client.call('Runtime.evaluate', {
+        expression: `new Promise((resolve) => {
+          const api = chrome.contextMenus || (typeof browser !== 'undefined' && browser.contextMenus);
+          if (!api) { resolve('no-api'); return; }
+          api.create({ id: 'pockmark:open', title: 'probe', contexts: ['page'] }, () => {
+            resolve((chrome.runtime.lastError && chrome.runtime.lastError.message) || 'created');
+          });
+        })`,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      const value = String(probe.result?.result?.value ?? '');
+      record('context menu registered in the service worker', value.includes('duplicate'), value || 'empty');
+      client.close?.();
+    }
     browser.ws.close();
     page.ws.close();
     return;

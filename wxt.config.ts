@@ -16,7 +16,9 @@ export default defineConfig({
       'storage',
       'unlimitedStorage',
       'alarms',
-      'menus',
+      // Chrome only exposes the API under "contextMenus"; Firefox documents it as
+      // "menus" (and accepts both). Declaring the wrong one is a silent no-op.
+      ...(browser === 'firefox' ? ['menus'] : ['contextMenus']),
       'activeTab',
       ...(browser === 'firefox' ? [] : ['favicon']),
     ],
