@@ -226,6 +226,74 @@ async function main() {
     return;
   }
 
+  if (conflictMode) {
+    await go('manager.html');
+    // Library semantics: the baseline is the library snapshot, so both sides
+    // have to move away from it to produce a conflict.
+    const setup = await evaluate(`(async () => {
+      await chrome.storage.local.set({
+        syncConfig: { url: 'http://127.0.0.1:8765/dav/', username: '', password: '', intervalMinutes: 0 },
+      });
+      const seed = await chrome.runtime.sendMessage({
+        type: 'bookmarks:apply',
+        label: 'seed',
+        changes: [
+          { kind: 'create', tempId: 'seed-old', parentId: 'lib-bar', title: 'Old only', url: 'https://old.test/' },
+          { kind: 'create', tempId: 'seed-keep', parentId: 'lib-bar', title: 'Keep me', url: 'https://keep.test/' },
+        ],
+      });
+      const first = await chrome.runtime.sendMessage({ type: 'sync:run' });
+      const local = await chrome.runtime.sendMessage({
+        type: 'bookmarks:apply',
+        label: 'local',
+        changes: [{ kind: 'create', tempId: 'local-1', parentId: 'lib-bar', title: 'Local only', url: 'https://local.test/' }],
+      });
+      const snap = await (await fetch('http://127.0.0.1:8765/dav/snapshot.json')).json();
+      const bar = snap.roots[0];
+      bar.children = bar.children.filter((node) => node.title !== 'Old only');
+      const keep = bar.children.find((node) => node.title === 'Keep me');
+      if (keep) keep.title = 'Keep me 2';
+      bar.children.push({ id: 'remote-1', parentId: bar.id, title: 'Remote only', url: 'https://remote.test/' });
+      await fetch('http://127.0.0.1:8765/dav/snapshot.json', { method: 'PUT', body: JSON.stringify(snap) });
+      return JSON.stringify({ seed: seed?.ok, first: first?.data?.outcome?.action, local: local?.ok, err: first?.error || seed?.error || null });
+    })()`);
+    console.log('setup:', setup);
+
+    await go('settings.html');
+    await clickButton('立即同步');
+    const conflictShown = await waitFor('document.body.innerText.includes("云端有新变更")', 15000);
+    record('sync reports a conflict', conflictShown, String(await text()).slice(-140));
+
+    const opened = await clickButton('先看看差在哪');
+    const details = opened && (await waitFor('document.querySelector(".change-list") !== null', 6000));
+    record('conflict details expand', Boolean(details));
+
+    const detailText = String(await text());
+    const single = !detailText.includes('本地 ·') && !detailText.includes('远端 ·');
+    const hasRemove = detailText.includes('Old only') || detailText.includes('−');
+    const hasAdd = detailText.includes('Remote only');
+    const hasModify = detailText.includes('Keep me 2') || detailText.includes('~');
+    const hasPath = detailText.includes('书签栏');
+    record('single column, three colours, folder paths', single && hasRemove && hasAdd && hasModify && hasPath, detailText.slice(-220));
+    console.log('details:', detailText.slice(-260));
+    console.log('shot', await shot('conflict'));
+
+    const boxes = await evaluate(`(() => {
+      const inputs = document.querySelectorAll('.change-list input[type=checkbox]');
+      if (!inputs.length) return 0;
+      inputs[0].click();
+      return inputs.length;
+    })()`);
+    await sleep(400);
+    const applyClicked = await clickButton('保留勾选的 1 条');
+    const merged = applyClicked && (await waitFor('document.body.innerText.includes("已按勾选合并")', 8000));
+    record('keep-selected merges one remote change', Boolean(merged), `rows=${boxes}`);
+
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   const shotsOnly = arg('shots', 'no') !== 'no';
 
   if (shotsOnly) {
@@ -282,6 +350,8 @@ async function main() {
   record('library starts empty (browser data is not the product data)', emptyState.includes('Pockmark 里还没有书签'), emptyState.slice(0, 80));
   const importClicked = await clickButton('从当前浏览器导入');
   record('import action is reachable from the empty state', importClicked);
+  const importLink = await evaluate("Boolean(document.querySelector('a[href=\"/import.html\"]'))");
+  record('import page has a permanent entry in the toolbar', Boolean(importLink));
   await waitFor('document.body.innerText.includes("已从浏览器导入")', 8000);
   await sleep(500);
   const initial = await text();

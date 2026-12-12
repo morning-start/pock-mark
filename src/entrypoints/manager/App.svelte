@@ -589,6 +589,7 @@
           <button type="button" class="danger" onclick={removeSelected} disabled={bookmarks.selected.size === 0}>
             {i18n.t('common.delete')}
           </button>
+          <a class="toolbar-link" href="/import.html">{i18n.t('manager.openImport')}</a>
           <button type="button" onclick={openExport} disabled={all.length === 0}>{i18n.t('manager.exportBrowser')}</button>
           <button type="button" class="primary" onclick={suggest} disabled={suggesting}>
             {suggesting ? i18n.t('manager.suggest.busy') : i18n.t('manager.suggest')}

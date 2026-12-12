@@ -17,7 +17,7 @@
 - [x] 3. 后台切到库 API + `library:importBrowser` 消息 | 检查：冒烟
 - [x] 4. 管理器空状态 + 导入按钮 + i18n | 检查：冒烟 19 passed
 - [x] 5. 导出到库外：导出到浏览器（选目标夹、按 URL 去重、只新增）| 检查：冒烟 4 条导出断言
-- [ ] 6. 冲突探针按库语义重写（Batch 10）
+- [x] 6. 冲突探针按库语义重写 + 导入页常驻入口 | 检查：`--conflict` 探针 4 条 + 冒烟 24 passed
 
 ## Dispatch
 
@@ -81,3 +81,31 @@
 - 冲突探针仍按"浏览器即库"构造数据，同步回归没有回执（计划第 6 条）。
 - 导入页没有独立入口；库非空后只能靠清库或改数据再导入。
 - 库规模压测没做。
+## 6. 冲突探针（库语义）与导入常驻入口
+
+- Saw: 之前 `--conflict` 探针假设"浏览器即库"：它按 `roots.find(id==='1')` 找书签栏、直接改远端快照的 `children[0]`。切到库之后这些假设全落空（根 id 是 `lib-bar`，库初始为空）。同时发现它在两次重构里被整块吞掉，同步回归其实已经**没有回执**。
+- Decided: 按库语义重写——先往库里种两条书签并 push 成基线（`Old only` / `Keep me`），再让两端分别离开基线：本地加 `Local only`；远端删 `Old only`、改名 `Keep me → Keep me 2`、加 `Remote only`。这样单列里同时出现红/绿/黄三种，正好一次验完颜色与同步。
+- Did: `scripts/cdp-smoke.mjs` 重写 conflict 分支（4 条断言）；管理器工具栏加常驻「导入书签」链接（库非空后也能进导入页）。
+- Evidence:
+  ```
+  setup: {"seed":true,"first":"push","local":true,"err":null}
+  PASS  sync reports a conflict
+  PASS  conflict details expand
+  PASS  single column, three colours, folder paths
+        − Old only | 书签栏    + Remote only | 书签栏 https://remote.test/    ~ Keep me 2 | 书签栏
+  PASS  keep-selected merges one remote change            — rows=3
+  PASS  import page has a permanent entry in the toolbar
+  SUMMARY: 24 passed / 0 failed / 3 skipped
+  bun run test 265 passed · check 0/0 · build 230.87 kB · wiring 49 modules todo=0
+  ```
+- 过程中修的：探针里 `conflictMode` 重复声明（旧的声明还在、块被吞了）→ SyntaxError；修掉后一次通过。
+- Outcome: done
+
+## 收尾（计划已清零）
+
+三条数据源的改造到这里闭环：
+1. 库是唯一真相（`storage.local['library']`，实现 `BookmarkApi`）；
+2. 浏览器是边界：导入已做（只读 + URL 去重 + 复用文件夹）、导出已做（只新增 + URL 去重 + 不进撤销栈）；
+3. 云端是库的副本，冲突箱仍是"云端相对库的变更"，单列三色 + 逐条并入，回归有了回执。
+
+**唯一仍未验证**：库规模（数千条）下全量写 `storage.local` 的耗时；没有真实数据，无法给出数字。
