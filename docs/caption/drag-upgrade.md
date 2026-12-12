@@ -51,8 +51,19 @@
   探针里发现的一个真实坑：书签栏默认折叠，子文件夹根本不在 DOM 里，必须先点开才拖得到——这也说明"悬停展开"在真实使用里是必需的，不是锦上添花。
 - Outcome: done
 
+## 5. 三条"未验证"补成回执（--dragux）
+
+- Decided: 用合成拖拽 + 定时器把三件事各写一条断言，不做截图（这三项是行为不是观感）。
+- Evidence:
+  ```
+  PASS  hovering a collapsed folder expands it        — before=false after=true
+  PASS  root containers are not draggable             — {"bar":false,"other":false}
+  PASS  dragging near the edge scrolls the list       — {"scrolled":96,"cls":"tree"}
+  ```
+  自动滚动 96px = 6 次 dragover × 16px，与实现一致；滚动的容器是侧栏的 `.tree`（不是整页），说明"找最近的可滚动祖先"这条路走通了。
+- 探针构造中的一个细节：要先点开"书签栏"的 chevron，子文件夹才在 DOM 里；否则按文字找不到目标——上一轮已经踩过一次。
+- Outcome: done
+
 ## 未验证
 
-- **悬停展开的计时行为没有端到端回执**：逻辑已接、类型通过，但没有一次"悬停 550ms 后子项出现"的探针（合成拖拽 + 定时器可以验，留给下一批）。
-- 自动滚动的边缘手感没有截图证据，只验证了代码路径。
-- 根容器（书签栏/其他书签）被刻意设为不可拖，没有反向测试。
+- 只剩"真实鼠标手势"：CDP 只能派发合成 `DragEvent`，按住拖动 300ms 的原生手感需要人手动点一次。

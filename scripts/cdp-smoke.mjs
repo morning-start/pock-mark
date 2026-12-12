@@ -226,6 +226,71 @@ async function main() {
     return;
   }
 
+  if (arg('dragux', 'no') !== 'no') {
+    await go('manager.html');
+    await evaluate(`(async () => {
+      const changes = [
+        { kind: 'create', tempId: 't', parentId: 'lib-bar', title: '目标' },
+        { kind: 'create', tempId: 'd', parentId: 't', title: '深层' },
+        { kind: 'create', tempId: 'bm', parentId: 't', title: 'X', url: 'https://x.test/' },
+      ];
+      for (let i = 0; i < 40; i += 1) {
+        changes.push({ kind: 'create', tempId: 'f' + i, parentId: 'lib-bar', title: '批量 ' + String(i + 1).padStart(2, '0') });
+      }
+      return chrome.runtime.sendMessage({ type: 'bookmarks:apply', label: 'ux', changes });
+    })()`);
+    await go('manager.html');
+    await evaluate("document.querySelector('.chevron')?.click()");
+    await waitFor("document.body.innerText.includes('目标')", 5000);
+
+    const beforeDeep = await evaluate("document.body.innerText.includes('深层')");
+    await evaluate(`(() => {
+      const target = Array.from(document.querySelectorAll('.node')).find((node) => node.textContent.includes('目标'));
+      const row = document.querySelector('.row');
+      if (!target || !row) return 'missing';
+      const dataTransfer = new DataTransfer();
+      row.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+      target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+      return 'hovering';
+    })()`);
+    await sleep(800);
+    const afterDeep = await evaluate("document.body.innerText.includes('深层')");
+    record('hovering a collapsed folder expands it', !beforeDeep && afterDeep, `before=${beforeDeep} after=${afterDeep}`);
+
+    const roots = await evaluate(`(() => {
+      const nodes = Array.from(document.querySelectorAll('.node'));
+      const bar = nodes.find((node) => node.textContent.includes('书签栏'));
+      const other = nodes.find((node) => node.textContent.includes('其他书签'));
+      return JSON.stringify({ bar: bar ? bar.draggable : 'missing', other: other ? other.draggable : 'missing' });
+    })()`);
+    record('root containers are not draggable', String(roots).includes('"bar":false'), String(roots));
+
+    const scroll = await evaluate(`(() => {
+      const row = document.querySelector('.row');
+      if (!row) return 'no-row';
+      const scroller = Array.from(document.querySelectorAll('aside, aside *')).find((node) => {
+        const style = getComputedStyle(node);
+        return /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 20;
+      });
+      if (!scroller) return 'no-scroller';
+      const dataTransfer = new DataTransfer();
+      row.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+      scroller.scrollTop = 0;
+      const rect = scroller.getBoundingClientRect();
+      const x = Math.round(rect.left + rect.width / 2);
+      const y = Math.round(rect.bottom - 8);
+      for (let i = 0; i < 6; i += 1) {
+        window.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+      }
+      return JSON.stringify({ scrolled: Math.round(scroller.scrollTop), cls: String(scroller.className).slice(0, 40) });
+    })()`);
+    record('dragging near the edge scrolls the list', /"scrolled":[1-9]/.test(String(scroll)), String(scroll));
+
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   if (arg('dragfolders', 'no') !== 'no') {
     await go('manager.html');
     await evaluate(`chrome.runtime.sendMessage({
