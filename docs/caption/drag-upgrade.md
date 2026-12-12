@@ -35,7 +35,24 @@
 - Evidence: 冒烟 `PASS drag moves the bookmark` / `PASS grid card drops onto a folder` / `PASS grid column accepts a drop`；SUMMARY 27 passed / 0 failed。
 - Outcome: done
 
+## 4. 长列表可用性：自动滚动、悬停展开、文件夹拖拽回执
+
+- Saw: 上一轮留了两个手感缺口——拖到列表边缘不会滚、拖到折叠的文件夹上不会展开；文件夹拖拽也没有回执。
+- Decided:
+  - **自动滚动**：在 `window` 上听 `dragover`，用 `elementFromPoint` 找到指针下最近的可滚动祖先（`overflowY: auto|scroll` 且真的溢出），距上下边缘 72px 内每帧滚 16px。不绑定具体容器，侧栏与内容区都能滚。
+  - **悬停展开**：拖到折叠的、可放置的、有子文件夹的目标上 550ms 自动展开；离开或松手取消计时。长距离拖拽不必先手动展开。
+  - **文件夹回执**：新增 `--dragfolders` 探针（种「归档」「目标」两个文件夹，把归档拖进目标，再用 `bookmarks:snapshot` 校验 parentId）。
+- Evidence:
+  ```
+  PASS  folder drags into another folder            — sent
+  PASS  folder really moved in the library
+        — {"parent":"lib-…-4zb87","targetId":"lib-…-4zb87","ok":true}
+  ```
+  探针里发现的一个真实坑：书签栏默认折叠，子文件夹根本不在 DOM 里，必须先点开才拖得到——这也说明"悬停展开"在真实使用里是必需的，不是锦上添花。
+- Outcome: done
+
 ## 未验证
 
-- 文件夹拖拽本身没有端到端回执（冒烟只覆盖书签）；移动文件夹会影响后续断言的数据形状。
-- 拖拽期间没有自动滚动长列表 / 自动展开折叠的文件夹——这两项留作下一批。
+- **悬停展开的计时行为没有端到端回执**：逻辑已接、类型通过，但没有一次"悬停 550ms 后子项出现"的探针（合成拖拽 + 定时器可以验，留给下一批）。
+- 自动滚动的边缘手感没有截图证据，只验证了代码路径。
+- 根容器（书签栏/其他书签）被刻意设为不可拖，没有反向测试。

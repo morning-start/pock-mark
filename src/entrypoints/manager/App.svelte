@@ -179,9 +179,11 @@
     window.addEventListener('keydown', onKey);
     const closeMenu = () => (menu = null);
     window.addEventListener('mousedown', closeMenu);
+    window.addEventListener('dragover', onDragAutoScroll);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('mousedown', closeMenu);
+      window.removeEventListener('dragover', onDragAutoScroll);
     };
   });
 
@@ -261,6 +263,48 @@
     walk(roots);
     return map;
   });
+
+  let hoverExpand: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
+
+  /** Holding a dragged item over a collapsed folder opens it, so deep targets are reachable. */
+  function scheduleExpand(folderId: string, hasChildren: boolean): void {
+    if (!hasChildren || expanded.has(folderId) || hoverExpand?.id === folderId) return;
+    if (hoverExpand) clearTimeout(hoverExpand.timer);
+    const timer = setTimeout(() => {
+      expanded.add(folderId);
+      hoverExpand = null;
+    }, 550);
+    hoverExpand = { id: folderId, timer };
+  }
+
+  function cancelExpand(): void {
+    if (!hoverExpand) return;
+    clearTimeout(hoverExpand.timer);
+    hoverExpand = null;
+  }
+
+  /** Nearest scrollable ancestor under the pointer, so long lists scroll while dragging. */
+  function scrollableUnder(x: number, y: number): HTMLElement | null {
+    let el = document.elementFromPoint(x, y) as HTMLElement | null;
+    while (el) {
+      const style = getComputedStyle(el);
+      if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 4) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  const EDGE = 72;
+  const STEP = 16;
+
+  function onDragAutoScroll(event: DragEvent): void {
+    if (!draggingId) return;
+    const el = scrollableUnder(event.clientX, event.clientY);
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (event.clientY - rect.top < EDGE) el.scrollTop -= STEP;
+    else if (rect.bottom - event.clientY < EDGE) el.scrollTop += STEP;
+  }
 
   /** The bar / other-bookmarks roots are containers, not movable folders. */
   function isRootFolder(id: string): boolean {
@@ -592,19 +636,23 @@
               ondragend={() => {
                 draggingId = null;
                 dropFolderId = null;
+                cancelExpand();
               }}
               ondragover={(event) => {
                 if (!canDropInto(row.id)) return;
                 event.preventDefault();
                 dropFolderId = row.id;
+                scheduleExpand(row.id, row.hasChildren);
               }}
               ondragleave={() => {
                 if (dropFolderId === row.id) dropFolderId = null;
+                if (hoverExpand?.id === row.id) cancelExpand();
               }}
               ondrop={(event) => {
                 event.preventDefault();
                 const target = dropFolderId;
                 dropFolderId = null;
+                cancelExpand();
                 const node = draggingId ? nodeIndex.get(draggingId) : null;
                 if (node && target && canDropInto(target)) void moveBookmark(node, target, row.title);
               }}

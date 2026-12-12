@@ -226,6 +226,56 @@ async function main() {
     return;
   }
 
+  if (arg('dragfolders', 'no') !== 'no') {
+    await go('manager.html');
+    await evaluate(`chrome.runtime.sendMessage({
+      type: 'bookmarks:apply',
+      label: 'seed',
+      changes: [
+        { kind: 'create', tempId: 'f1', parentId: 'lib-bar', title: '归档' },
+        { kind: 'create', tempId: 'f2', parentId: 'lib-bar', title: '目标' },
+        { kind: 'create', tempId: 'b1', parentId: 'f1', title: 'X', url: 'https://x.test/' },
+      ],
+    })`);
+    await go('manager.html');
+    // 书签栏 starts collapsed, so its children are not in the DOM yet.
+    await evaluate("document.querySelector('.chevron')?.click()");
+    await waitFor("document.body.innerText.includes('归档')", 5000);
+    const dragged = await evaluate(`(() => {
+      const nodes = Array.from(document.querySelectorAll('.node'));
+      const source = nodes.find((node) => node.textContent.includes('归档'));
+      const target = nodes.find((node) => node.textContent.includes('目标'));
+      if (!source || !target) return 'missing';
+      const dataTransfer = new DataTransfer();
+      source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+      target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+      target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+      return 'sent';
+    })()`);
+    const noticeOk = await waitFor('document.body.innerText.includes("已把「归档」移到「目标」")', 8000);
+    record('folder drags into another folder', noticeOk, String(dragged));
+    const tree = await evaluate(`(async () => {
+      const reply = await chrome.runtime.sendMessage({ type: 'bookmarks:snapshot' });
+      const roots = reply.data.snapshot.roots;
+      let archive = null;
+      let target = null;
+      const walk = (nodes) => {
+        for (const node of nodes) {
+          if (node.url) continue;
+          if (node.title === '归档') archive = node;
+          if (node.title === '目标') target = node;
+          walk(node.children ?? []);
+        }
+      };
+      walk(roots);
+      return JSON.stringify({ parent: archive && archive.parentId, targetId: target && target.id, ok: Boolean(archive && target && archive.parentId === target.id) });
+    })()`);
+    record('folder really moved in the library', String(tree).includes('"ok":true'), String(tree));
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   if (arg('demo', 'no') !== 'no') {
     await go('manager.html');
     await evaluate(`(async () => {
