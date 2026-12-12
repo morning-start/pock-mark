@@ -276,8 +276,14 @@ async function main() {
     return;
   }
 
-  // --- manager: list, search, select vs open, delete + undo ---
+  // --- manager: the library starts empty, so import from the browser first ---
   await go('manager.html');
+  const emptyState = await text();
+  record('library starts empty (browser data is not the product data)', emptyState.includes('Pockmark 里还没有书签'), emptyState.slice(0, 80));
+  const importClicked = await clickButton('从当前浏览器导入');
+  record('import action is reachable from the empty state', importClicked);
+  await waitFor('document.body.innerText.includes("已从浏览器导入")', 8000);
+  await sleep(500);
   const initial = await text();
   record('manager lists seeded bookmarks', initial.includes('3 个书签') && initial.includes('Svelte Docs'), initial.slice(0, 80));
 
@@ -309,7 +315,14 @@ async function main() {
   const managerShot = await shot('manager');
 
   // --- open a bookmark in a new tab ---
-  await clickSelector('button.row-main', 0);
+  // undo re-creates the deleted node at the end of its folder, so the order is
+  // not stable: click the row by title instead of by index.
+  await evaluate(`(() => {
+    const row = Array.from(document.querySelectorAll('.row')).find((el) => el.textContent.includes('Svelte Docs'));
+    const button = row && row.querySelector('button.row-main');
+    if (button) button.click();
+    return Boolean(button);
+  })()`);
   await sleep(900);
   const afterOpen = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((t) => t.type === 'page').map((t) => t.url);
   record('open button creates a tab', afterOpen.some((u) => u.includes('svelte.dev')), afterOpen.join(' , ').slice(0, 90));

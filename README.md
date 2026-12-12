@@ -135,7 +135,7 @@ bun run zip          # 打包成可上传商店的 zip
 1. `bun run build`
 2. 打开 `chrome://extensions`，开启"开发者模式"
 3. "加载已解压的扩展程序"，选择 `.output/chrome-mv3`
-4. 点击工具栏图标打开管理器（Popup → 新标签页的完整管理器）
+4. 点击工具栏图标，直接在标签页打开完整管理器
 
 ### WebDAV 配置示例
 
@@ -158,7 +158,8 @@ src/
 │   ├── background.ts        # 同步调度、右键菜单、消息路由
 │   ├── content.ts           #（按需）页面侧能力
 │   ├── manager/             # 主界面：全屏管理器
-│   └── popup/               # 工具栏弹窗：快速收藏 + 快捷入口
+│   ├── import/              # 导入向导：从 HTML 选书签
+│   └── settings/            # 设置页：同步与 Agent
 ├── lib/
 │   ├── bookmarks/           # 书签树读写、归一化、去重、diff、撤销栈
 │   ├── sync/                # WebDAV 客户端、快照格式、冲突合并、调度
@@ -178,7 +179,7 @@ src/
 
 ## 路线图
 
-- [x] 工程骨架：WXT + Svelte 5 (Runes)、MV3 manifest、Popup、日志脱敏、Vitest
+- [x] 工程骨架：WXT + Svelte 5 (Runes)、MV3 manifest、整页管理器、日志脱敏、Vitest
 - [x] 导入侧地基：Netscape 书签 HTML 解析器（[src/lib/import/netscape.ts](src/lib/import/netscape.ts)）+ 11 条单测
 - [ ] v0.1 基础整理：导航 / 列表双视图、搜索、拖拽、批量操作、深色模式
 - [ ] v0.2 选择性导入：Netscape HTML 解析、导入向导、当前浏览器按文件夹 / 时间窗选择

@@ -175,7 +175,8 @@ src/
   entrypoints/
     background.ts          # 同步调度、右键菜单、消息路由
     manager/               # 全屏管理器（主界面）
-    popup/                 # 工具栏弹窗
+    import/                # 导入向导
+    settings/              # 设置页
   components/              # 组件，按领域分子目录：bookmarks/ sync/ agent/ import/ ui/
   lib/
     bookmarks/             # 树模型、actions、diff、撤销

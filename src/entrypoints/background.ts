@@ -2,6 +2,8 @@ import { logger } from '../lib/logger';
 import { applyChanges } from '../lib/bookmarks/actions';
 import { UndoStack } from '../lib/bookmarks/undo';
 import { createBrowserBookmarkApi } from '../lib/bookmarks/browser-api';
+import { createLibraryApi } from '../lib/library/store';
+import { planBrowserImport } from '../lib/library/import-browser';
 import { diffSnapshots } from '../lib/bookmarks/diff';
 import { toSnapshot } from '../lib/bookmarks/snapshot';
 import type { BookmarkReply, BookmarkRequest } from '../lib/bookmarks/messages';
@@ -39,7 +41,10 @@ export default defineBackground(() => {
   const { version } = browser.runtime.getManifest();
   logger.info(`Pockmark v${version} background started`);
 
-  const api = createBrowserBookmarkApi();
+  // The product runs on its OWN library (design 04). The browser API is only
+  // touched at the import/export boundary, never as the working tree.
+  const api = createLibraryApi();
+  const browserApi = createBrowserBookmarkApi();
   const undoStack = new UndoStack(50);
 
   void applyAlarm();
@@ -60,6 +65,13 @@ export default defineBackground(() => {
   browser.bookmarks.onChanged.addListener(scheduleMenuRebuild);
 
   attachMenuListener();
+
+  // The toolbar icon opens the full manager page. There is no action popup any
+  // more: a popup would be a floating window capped by the browser, while the
+  // manager is a page that fills a tab.
+  browser.action.onClicked.addListener(() => {
+    void browser.tabs.create({ url: browser.runtime.getURL('/manager.html') });
+  });
 
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name !== ALARM_NAME) return;
@@ -99,6 +111,16 @@ export default defineBackground(() => {
             ok: true,
             data: { entryId: undone?.id ?? null, applied: undone?.changes.length ?? 0, undoLabel: null },
           };
+        }
+        case 'library:importBrowser': {
+          const library = toSnapshot(await api.getTree());
+          const browserTree = toSnapshot(await browserApi.getTree());
+          const plan = planBrowserImport(library, browserTree);
+          if (plan.changes.length > 0) {
+            const entry = await applyChanges(api, plan.changes, { label: 'import:browser' });
+            undoStack.push(entry);
+          }
+          return { ok: true, data: { added: plan.added, skipped: plan.skipped, folders: plan.folders } };
         }
         case 'sync:test': {
           const client = await configuredClient();
@@ -451,5 +473,10 @@ function isRequest(value: unknown): value is BookmarkRequest | SyncRequest | Age
   if (typeof value !== 'object' || value === null) return false;
   const type = (value as { type?: unknown }).type;
   if (typeof type !== 'string') return false;
-  return type.startsWith('bookmarks:') || type.startsWith('sync:') || type.startsWith('agent:');
+  return (
+    type.startsWith('bookmarks:') ||
+    type.startsWith('library:') ||
+    type.startsWith('sync:') ||
+    type.startsWith('agent:')
+  );
 }

@@ -9,7 +9,8 @@ export type BookmarkRequest =
   | { type: 'bookmarks:snapshot' }
   | { type: 'bookmarks:diff'; target: Snapshot }
   | { type: 'bookmarks:apply'; changes: Change[]; label?: string }
-  | { type: 'bookmarks:undo' };
+  | { type: 'bookmarks:undo' }
+  | { type: 'library:importBrowser' };
 
 export interface BookmarkOk<T> {
   ok: true;
@@ -29,6 +30,12 @@ export interface SnapshotReply {
 
 export interface DiffReply {
   changes: ChangeSet['changes'];
+}
+
+export interface LibraryImportReply {
+  added: number;
+  skipped: number;
+  folders: number;
 }
 
 export interface ApplyReply {

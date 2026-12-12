@@ -5,7 +5,7 @@
   import BookmarkGrid from '../../components/BookmarkGrid.svelte';
   import BookmarkList from '../../components/BookmarkList.svelte';
   import SuggestionPanel from '../../components/SuggestionPanel.svelte';
-  import type { BookmarkReply } from '../../lib/bookmarks/messages';
+  import type { BookmarkReply, LibraryImportReply } from '../../lib/bookmarks/messages';
   import { collectBookmarks, countBookmarks, normalizeQuery, type PathBookmark } from '../../lib/bookmarks/query';
   import type { SnapshotNode } from '../../lib/bookmarks/types';
   import { changesFor, type Preview } from '../../lib/agent/preview';
@@ -48,6 +48,7 @@
   let dropFolderId = $state<string | null>(null);
   let menu = $state<{ x: number; y: number; node: SnapshotNode } | null>(null);
   let menuSub = $state<'move' | null>(null);
+  let importing = $state(false);
   let newFolderName = $state('');
   let newFolderInput = $state<HTMLInputElement | null>(null);
 
@@ -272,6 +273,23 @@
       } catch (cause) {
         actionError = cause instanceof Error ? cause.message : String(cause);
       }
+    }
+  }
+
+  /** Browser → library, one way. The browser keeps everything it has. */
+  async function importFromBrowser(): Promise<void> {
+    importing = true;
+    try {
+      const reply = await send<LibraryImportReply>({ type: 'library:importBrowser' });
+      await bookmarks.refresh();
+      notice = reply.added > 0
+        ? i18n.t('manager.imported', { count: reply.added })
+        : i18n.t('manager.importNothing');
+      if (reply.skipped > 0) actionError = i18n.t('manager.importSkipped', { count: reply.skipped });
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      importing = false;
     }
   }
 
@@ -508,6 +526,12 @@
           </span>
           <h1>{currentFolderTitle}</h1>
           <span class="meta">{i18n.t('manager.bookmarkCount', { count: items.length })} · {i18n.t('manager.selectedCount', { count: bookmarks.selected.size })}</span>
+        {#if all.length === 0}
+          <span class="chip warn" role="status">{i18n.t('manager.libraryEmpty')}</span>
+          <button type="button" class="primary" onclick={importFromBrowser} disabled={importing}>
+            {importing ? i18n.t('manager.importing') : i18n.t('manager.importBrowser')}
+          </button>
+        {/if}
         </div>
         <div class="toolbar-right">
           <div class="segmented" role="group">
