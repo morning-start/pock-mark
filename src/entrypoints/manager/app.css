@@ -446,3 +446,19 @@
 }
 
 .toolbar-link:hover { background: var(--color-surface-2); }
+.dup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+  font-size: var(--text-sm);
+}
+
+.dup-list li { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.dup-count { flex: none; color: var(--color-warning); font-weight: 600; }
+.dup-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dup-url { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
+.dup-more { color: var(--color-muted); }

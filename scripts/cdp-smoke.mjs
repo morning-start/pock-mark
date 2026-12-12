@@ -386,6 +386,24 @@ async function main() {
   const initial = await text();
   record('manager lists seeded bookmarks', initial.includes('3 个书签') && initial.includes('Svelte Docs'), initial.slice(0, 80));
 
+  // --- duplicates: the url is the identity, so two copies are one bookmark ---
+  await evaluate(`chrome.runtime.sendMessage({
+    type: 'bookmarks:apply',
+    label: 'dup',
+    changes: [
+      { kind: 'create', tempId: 'd1', parentId: 'lib-bar', title: 'Svelte Docs (copy)', url: 'https://svelte.dev/docs/' },
+      { kind: 'create', tempId: 'd2', parentId: 'lib-bar', title: 'Svelte Docs (copy 2)', url: 'https://svelte.dev/docs' },
+    ],
+  })`);
+  await go('manager.html');
+  await waitFor('document.body.innerText.includes("5 个书签")', 6000);
+  await clickButton('清理重复');
+  const dupDialog = await waitFor('document.body.innerText.includes("发现 1 组重复，多余 2 条")', 6000);
+  record('duplicate scan finds the repeated url', dupDialog, String(await text()).slice(-120));
+  await clickButton('删除 2 条重复');
+  const deduped = await waitFor('document.body.innerText.includes("已清理 2 条重复")', 8000);
+  record('dedupe removes exactly the extra copies', deduped && String(await text()).includes('3 个书签'), String(await text()).slice(-90));
+
   // --- export: library → browser (only adds, url-deduped) ---
   const pickTarget = `(() => {
     const select = document.querySelector('.sheet select');

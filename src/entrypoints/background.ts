@@ -5,6 +5,7 @@ import { createBrowserBookmarkApi } from '../lib/bookmarks/browser-api';
 import { createLibraryApi } from '../lib/library/store';
 import { planBrowserImport } from '../lib/library/import-browser';
 import { collectBrowserFolders, planBrowserExport } from '../lib/library/export-browser';
+import { findDuplicateGroups, planDedupe } from '../lib/library/dedupe';
 import { diffSnapshots } from '../lib/bookmarks/diff';
 import { toSnapshot } from '../lib/bookmarks/snapshot';
 import type { BookmarkReply, BookmarkRequest } from '../lib/bookmarks/messages';
@@ -137,6 +138,25 @@ export default defineBackground(() => {
             await applyChanges(browserApi, plan.changes, { label: 'export:browser' });
           }
           return { ok: true, data: { added: plan.added, skipped: plan.skipped, folders: plan.folders } };
+        }
+        case 'library:duplicates': {
+          const snap = toSnapshot(await api.getTree());
+          const groups = findDuplicateGroups(snap.roots).map((group) => ({
+            url: group.url,
+            count: group.nodes.length,
+            titles: group.nodes.map((node) => node.title),
+            locations: group.nodes.map((node) => node.path),
+          }));
+          return { ok: true, data: { groups, total: groups.reduce((sum, group) => sum + group.count - 1, 0) } };
+        }
+        case 'library:dedupe': {
+          const snap = toSnapshot(await api.getTree());
+          const plan = planDedupe(findDuplicateGroups(snap.roots));
+          if (plan.changes.length > 0) {
+            const entry = await applyChanges(api, plan.changes, { label: 'dedupe' });
+            undoStack.push(entry);
+          }
+          return { ok: true, data: { removed: plan.removed, groups: plan.groups } };
         }
         case 'sync:test': {
           const client = await configuredClient();

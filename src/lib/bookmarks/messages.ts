@@ -12,7 +12,9 @@ export type BookmarkRequest =
   | { type: 'bookmarks:undo' }
   | { type: 'library:importBrowser' }
   | { type: 'library:exportTargets' }
-  | { type: 'library:export'; targetId: string };
+  | { type: 'library:export'; targetId: string }
+  | { type: 'library:duplicates' }
+  | { type: 'library:dedupe' };
 
 export interface BookmarkOk<T> {
   ok: true;
@@ -32,6 +34,23 @@ export interface SnapshotReply {
 
 export interface DiffReply {
   changes: ChangeSet['changes'];
+}
+
+export interface LibraryDuplicateGroup {
+  url: string;
+  count: number;
+  titles: string[];
+  locations: string[];
+}
+
+export interface LibraryDuplicatesReply {
+  groups: LibraryDuplicateGroup[];
+  total: number;
+}
+
+export interface LibraryDedupeReply {
+  removed: number;
+  groups: number;
 }
 
 export interface LibraryExportTargetsReply {

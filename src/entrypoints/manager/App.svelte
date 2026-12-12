@@ -7,6 +7,8 @@
   import SuggestionPanel from '../../components/SuggestionPanel.svelte';
   import type {
     BookmarkReply,
+    LibraryDedupeReply,
+    LibraryDuplicatesReply,
     LibraryExportReply,
     LibraryExportTargetsReply,
     LibraryImportReply,
@@ -58,6 +60,10 @@
   let exportTargets = $state<{ id: string; path: string }[]>([]);
   let exportTarget = $state('');
   let exporting = $state(false);
+  let dupOpen = $state(false);
+  let dupGroups = $state<{ url: string; count: number; titles: string[]; locations: string[] }[]>([]);
+  let dupTotal = $state(0);
+  let deduping = $state(false);
   let newFolderName = $state('');
   let newFolderInput = $state<HTMLInputElement | null>(null);
 
@@ -303,6 +309,34 @@
       actionError = cause instanceof Error ? cause.message : String(cause);
     } finally {
       importing = false;
+    }
+  }
+
+  /** Same url twice is one bookmark that got in twice, so the fix is a removal plan. */
+  async function openDuplicates(): Promise<void> {
+    dupOpen = true;
+    deduping = false;
+    try {
+      const reply = await send<LibraryDuplicatesReply>({ type: 'library:duplicates' });
+      dupGroups = reply.groups;
+      dupTotal = reply.total;
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
+      dupOpen = false;
+    }
+  }
+
+  async function runDedupe(): Promise<void> {
+    deduping = true;
+    try {
+      const reply = await send<LibraryDedupeReply>({ type: 'library:dedupe' });
+      dupOpen = false;
+      await bookmarks.refresh();
+      notice = i18n.t('manager.dedupeDone', { removed: reply.removed });
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      deduping = false;
     }
   }
 
@@ -590,6 +624,7 @@
             {i18n.t('common.delete')}
           </button>
           <a class="toolbar-link" href="/import.html">{i18n.t('manager.openImport')}</a>
+          <button type="button" onclick={openDuplicates} disabled={all.length === 0}>{i18n.t('manager.dedupe')}</button>
           <button type="button" onclick={openExport} disabled={all.length === 0}>{i18n.t('manager.exportBrowser')}</button>
           <button type="button" class="primary" onclick={suggest} disabled={suggesting}>
             {suggesting ? i18n.t('manager.suggest.busy') : i18n.t('manager.suggest')}
@@ -665,6 +700,37 @@
 
       {#if draggingId}
         <p class="drag-hint" role="status">{i18n.t('manager.drag.hint')}</p>
+      {/if}
+
+      {#if dupOpen}
+        <div class="sheet-backdrop">
+          <div class="sheet" role="dialog" tabindex="-1" aria-modal="true" aria-label={i18n.t('manager.dedupe')}>
+            <h2>{i18n.t('manager.dedupe')}</h2>
+            {#if dupTotal === 0}
+              <p class="sheet-hint">{i18n.t('manager.dedupeNone')}</p>
+            {:else}
+              <p class="sheet-hint">{i18n.t('manager.dedupeSummary', { groups: dupGroups.length, total: dupTotal })}</p>
+              <ul class="dup-list">
+                {#each dupGroups.slice(0, 6) as group (group.url)}
+                  <li>
+                    <span class="dup-count">×{group.count}</span>
+                    <span class="dup-title" title={group.url}>{group.titles[0] || group.url}</span>
+                    <span class="dup-url" title={group.url}>{group.url}</span>
+                  </li>
+                {/each}
+                {#if dupGroups.length > 6}
+                  <li class="dup-more">{i18n.t('manager.dedupeMore', { count: dupGroups.length - 6 })}</li>
+                {/if}
+              </ul>
+            {/if}
+            <div class="sheet-actions">
+              <button type="button" onclick={() => (dupOpen = false)}>{i18n.t('common.cancel')}</button>
+              <button type="button" class="primary" onclick={runDedupe} disabled={deduping || dupTotal === 0}>
+                {deduping ? i18n.t('manager.dedupeBusy') : i18n.t('manager.dedupeConfirm', { total: dupTotal })}
+              </button>
+            </div>
+          </div>
+        </div>
       {/if}
 
       {#if exportOpen}
