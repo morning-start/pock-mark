@@ -146,6 +146,11 @@
         searchInput?.focus();
         return;
       }
+      if (event.key === 'Escape' && draggingId) {
+        draggingId = null;
+        dropFolderId = null;
+        return;
+      }
       if (event.key === 'Escape' && exportOpen) {
         exportOpen = false;
         return;
@@ -243,6 +248,39 @@
     for (const item of items) {
       if (!bookmarks.isSelected(item.node.id)) bookmarks.toggle(item.node.id);
     }
+  }
+
+  const nodeIndex = $derived.by(() => {
+    const map = new Map<string, SnapshotNode>();
+    const walk = (nodes: SnapshotNode[]) => {
+      for (const node of nodes) {
+        map.set(node.id, node);
+        if (node.children) walk(node.children);
+      }
+    };
+    walk(roots);
+    return map;
+  });
+
+  /** The bar / other-bookmarks roots are containers, not movable folders. */
+  function isRootFolder(id: string): boolean {
+    return roots.some((root) => root.id === id);
+  }
+
+  /** A folder may not be dropped into itself or into one of its own descendants. */
+  function canDropInto(folderId: string): boolean {
+    if (!draggingId || folderId === draggingId) return false;
+    const dragged = nodeIndex.get(draggingId);
+    if (!dragged || dragged.url) return true;
+    let current = nodeIndex.get(folderId);
+    const seen = new Set<string>();
+    while (current?.parentId) {
+      if (current.parentId === draggingId) return false;
+      if (seen.has(current.parentId)) break;
+      seen.add(current.parentId);
+      current = nodeIndex.get(current.parentId);
+    }
+    return true;
   }
 
   function parentTitleOf(node: SnapshotNode): string {
@@ -544,9 +582,19 @@
               class="node"
               class:active={folderId === row.id}
               class:drop={dropFolderId === row.id}
+              draggable={!isRootFolder(row.id)}
               onclick={() => (folderId = row.id)}
+              ondragstart={(event) => {
+                draggingId = row.id;
+                event.dataTransfer?.setData('text/plain', row.id);
+                if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+              }}
+              ondragend={() => {
+                draggingId = null;
+                dropFolderId = null;
+              }}
               ondragover={(event) => {
-                if (!draggingId) return;
+                if (!canDropInto(row.id)) return;
                 event.preventDefault();
                 dropFolderId = row.id;
               }}
@@ -555,9 +603,10 @@
               }}
               ondrop={(event) => {
                 event.preventDefault();
+                const target = dropFolderId;
                 dropFolderId = null;
-                const node = draggingId ? all.find((item) => item.node.id === draggingId)?.node : null;
-                if (node) void moveBookmark(node, row.id, row.title);
+                const node = draggingId ? nodeIndex.get(draggingId) : null;
+                if (node && target && canDropInto(target)) void moveBookmark(node, target, row.title);
               }}
             >
               <span class="icon" aria-hidden="true">
@@ -681,6 +730,17 @@
               dropFolderId = null;
             }}
             onmenu={openMenu}
+            canDrop={canDropInto}
+            ondropinto={(target) => {
+              const node = draggingId ? nodeIndex.get(draggingId) : null;
+              const title = nodeIndex.get(target)?.title ?? '';
+              if (!node || !canDropInto(target)) {
+                draggingId = null;
+                return;
+              }
+              draggingId = null;
+              void moveBookmark(node, target, title);
+            }}
           />
         {:else}
           <BookmarkList
@@ -699,7 +759,11 @@
       </div>
 
       {#if draggingId}
-        <p class="drag-hint" role="status">{i18n.t('manager.drag.hint')}</p>
+        <p class="drag-hint" role="status">
+          {dropFolderId
+            ? i18n.t('manager.drag.into', { folder: nodeIndex.get(dropFolderId)?.title ?? '' })
+            : i18n.t('manager.drag.hint')}
+        </p>
       {/if}
 
       {#if dupOpen}

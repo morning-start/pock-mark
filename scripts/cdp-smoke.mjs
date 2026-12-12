@@ -507,6 +507,21 @@ async function main() {
   })()`);
   const gridMoved = await waitFor('document.body.innerText.includes("已把")', 8000);
   record('grid card drops onto a folder', gridMoved, String(gridDrag));
+
+  // A whole column is a drop target too: drag the first card into the next column.
+  const columnMove = await evaluate(`(() => {
+    const columns = Array.from(document.querySelectorAll('.column'));
+    if (columns.length < 2) return 'need-two-columns';
+    const card = columns[0].querySelector('.card');
+    if (!card) return 'no-card';
+    const dataTransfer = new DataTransfer();
+    card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+    columns[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+    columns[1].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+    return (columns[0].querySelector('h3')?.textContent ?? '') + ' → ' + (columns[1].querySelector('h3')?.textContent ?? '');
+  })()`);
+  const columnMoved = await waitFor('document.body.innerText.includes("已把")', 8000);
+  record('grid column accepts a drop', columnMoved, String(columnMove));
   await clickButton('列表模式');
   await sleep(400);
 

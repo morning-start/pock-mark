@@ -13,20 +13,26 @@
     ondragstart?: (node: SnapshotNode) => void;
     ondragend?: () => void;
     onmenu?: (node: SnapshotNode, event: MouseEvent) => void;
+    /** Whether a drop into this folder is allowed (the manager owns the rule). */
+    canDrop?: (folderId: string) => boolean;
+    ondropinto?: (folderId: string) => void;
   }
 
-  let { items, selected, onopen, ontoggle, ondragstart, ondragend, onmenu }: Props = $props();
+  let { items, selected, onopen, ontoggle, ondragstart, ondragend, onmenu, canDrop, ondropinto }: Props = $props();
+  let dropId = $state<string | null>(null);
 
   /** Group by the bookmark's own folder so the grid reads like the reference. */
   const groups = $derived.by(() => {
-    const map = new Map<string, PathBookmark[]>();
+    const map = new Map<string, { id: string | null; name: string; items: PathBookmark[] }>();
     for (const item of items) {
-      const key = item.path || i18n.t('manager.all');
-      const list = map.get(key);
-      if (list) list.push(item);
-      else map.set(key, [item]);
+      const id = item.node.parentId ?? null;
+      const name = item.path || i18n.t('manager.all');
+      const key = id ?? `name:${name}`;
+      const bucket = map.get(key);
+      if (bucket) bucket.items.push(item);
+      else map.set(key, { id, name, items: [item] });
     }
-    return [...map.entries()].map(([name, list]) => ({ name, items: list }));
+    return [...map.values()];
   });
 </script>
 
@@ -38,7 +44,26 @@
 {:else}
   <div class="columns">
     {#each groups as group (group.name)}
-      <section class="column">
+      <section
+        class="column"
+        role="group"
+        aria-label={group.name}
+        class:drop={group.id !== null && dropId === group.id}
+        ondragover={(event) => {
+          if (!group.id || !canDrop?.(group.id)) return;
+          event.preventDefault();
+          dropId = group.id;
+        }}
+        ondragleave={() => {
+          if (dropId === group.id) dropId = null;
+        }}
+        ondrop={(event) => {
+          event.preventDefault();
+          const target = group.id;
+          dropId = null;
+          if (target) ondropinto?.(target);
+        }}
+      >
         <header>
           <span class="folder" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -98,6 +123,8 @@
     max-width: 1360px;
     margin-inline: auto;
   }
+
+  .column.drop { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: var(--radius); }
 
   .column header {
     display: flex;
