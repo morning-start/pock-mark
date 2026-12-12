@@ -47,7 +47,7 @@ writeFileSync(join(profile, 'Default', 'Bookmarks'), JSON.stringify(BOOKMARKS));
 
 const child = spawn(chrome, [
   '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-  `--remote-debugging-port=${port}`, '--window-size=1100,1000',
+  `--remote-debugging-port=${port}`, `--window-size=${arg('window', '1100x1000').replace('x', ',')}`,
   '--enable-unsafe-extension-debugging', '--lang=zh-CN',
   `--user-data-dir=${profile}`, 'about:blank',
 ], { detached: true, stdio: 'ignore' });
@@ -221,6 +221,35 @@ async function main() {
       record('context menu registered in the service worker', value.includes('duplicate'), value || 'empty');
       client.close?.();
     }
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
+  if (arg('demo', 'no') !== 'no') {
+    await go('manager.html');
+    await evaluate(`(async () => {
+      const folders = [['代码仓库', 12], ['AI', 12], ['LM Studio', 4], ['MCP', 2], ['学术', 5], ['工作流', 4]];
+      const changes = [];
+      folders.forEach(([title, count], i) => {
+        const fid = 'demo-f' + i;
+        changes.push({ kind: 'create', tempId: fid, parentId: 'lib-bar', title });
+        for (let n = 0; n < count; n += 1) {
+          changes.push({
+            kind: 'create',
+            tempId: fid + '-' + n,
+            parentId: fid,
+            title: '示例书签 ' + title + ' ' + (n + 1) + ' — 一个比较长的标题用来验证截断',
+            url: 'https://example.test/' + i + '/' + n,
+          });
+        }
+      });
+      return chrome.runtime.sendMessage({ type: 'bookmarks:apply', changes, label: 'demo' });
+    })()`);
+    await go('manager.html');
+    await clickButton('导航模式');
+    await sleep(700);
+    console.log('shot', await shot('demo'));
     browser.ws.close();
     page.ws.close();
     return;

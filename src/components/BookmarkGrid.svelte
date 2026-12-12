@@ -45,7 +45,7 @@
               <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v7A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5z" stroke-linejoin="round" />
             </svg>
           </span>
-          <h3>{group.name}</h3>
+          <h3 title={group.name}>{group.name}</h3>
           <span class="count">· {group.items.length}</span>
         </header>
         <ul>
@@ -88,22 +88,39 @@
 <style>
   .columns {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 18px 24px;
+    /* Wide enough for a real bookmark title; the cap stops 1600px windows
+       from squeezing six skinny columns out of the same content. */
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 20px 28px;
     padding: 14px 18px 90px;
     align-content: start;
+    width: 100%;
+    max-width: 1360px;
+    margin-inline: auto;
   }
 
   .column header {
     display: flex;
     align-items: baseline;
     gap: 6px;
+    min-width: 0;
     padding: 0 2px 8px;
     border-bottom: 1px solid var(--border);
     margin-bottom: 8px;
   }
 
-  .column h3 { font-size: 12.5px; font-weight: 600; color: var(--fg-soft); }
+  .column header > :first-child { flex: none; }
+
+  .column h3 {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--fg-soft);
+  }
   .folder { font-size: 12px; }
   .count { color: var(--muted); font-size: 12px; }
 
@@ -152,9 +169,18 @@
   .card button:hover { background: none; }
 
   .title {
+    flex: 1;
+    min-width: 0;
+    /* Two lines read better than one clipped line: a bookmark title is long
+       and the point of this view is browsing, not density. */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    line-height: 1.35;
     font-size: 12.5px;
   }
 
