@@ -398,3 +398,38 @@
   .rail { display: none; }
   .count { display: none; }
 }
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--color-text) 28%, transparent);
+  z-index: 30;
+}
+
+.sheet {
+  width: min(420px, calc(100vw - 32px));
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.sheet h2 { margin: 0; font-size: var(--text-lg); }
+.sheet-hint { margin: 0; color: var(--color-muted); font-size: var(--text-sm); line-height: 1.5; }
+
+.sheet-field { display: grid; gap: 4px; font-size: var(--text-sm); }
+
+.sheet-field select {
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.sheet-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }

@@ -287,6 +287,40 @@ async function main() {
   const initial = await text();
   record('manager lists seeded bookmarks', initial.includes('3 个书签') && initial.includes('Svelte Docs'), initial.slice(0, 80));
 
+  // --- export: library → browser (only adds, url-deduped) ---
+  const pickTarget = `(() => {
+    const select = document.querySelector('.sheet select');
+    if (!select) return 'no-select';
+    const option = Array.from(select.options).find((o) => o.textContent.includes('其他书签'));
+    if (!option) return 'no-option';
+    select.value = option.value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return option.textContent;
+  })()`;
+
+  await clickButton('导出到浏览器');
+  const dialog = await waitFor('document.querySelector(".sheet select") !== null', 5000);
+  record('export dialog lists browser folders', Boolean(dialog), String(await evaluate(pickTarget)));
+  await clickButton('开始导出');
+  const nothingToDo = await waitFor('document.body.innerText.includes("没有需要导出的书签")', 8000);
+  record('export skips what the browser already has', nothingToDo);
+
+  // Remove one from the browser, then export again: exactly one add, no duplicates.
+  const removed = await evaluate(`(async () => {
+    const hits = await chrome.bookmarks.search({ title: 'Svelte Docs' });
+    if (!hits.length) return 0;
+    await chrome.bookmarks.remove(hits[0].id);
+    return hits.length;
+  })()`);
+  await clickButton('导出到浏览器');
+  await waitFor('document.querySelector(".sheet select") !== null', 5000);
+  await evaluate(pickTarget);
+  await clickButton('开始导出');
+  const added = await waitFor('document.body.innerText.includes("已导出 1 条到浏览器")', 8000);
+  record('export adds the missing bookmark back to the browser', added && Number(removed) > 0, `removed=${removed}`);
+  const browserCopies = await evaluate("chrome.bookmarks.search({ title: 'Svelte Docs' }).then((hits) => hits.length)");
+  record('browser really has it again', Number(browserCopies) === 1, String(browserCopies));
+
   await setField('input[type=search]', 'wxt');
   await sleep(400);
   const searched = await text();

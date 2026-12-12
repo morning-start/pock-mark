@@ -5,7 +5,12 @@
   import BookmarkGrid from '../../components/BookmarkGrid.svelte';
   import BookmarkList from '../../components/BookmarkList.svelte';
   import SuggestionPanel from '../../components/SuggestionPanel.svelte';
-  import type { BookmarkReply, LibraryImportReply } from '../../lib/bookmarks/messages';
+  import type {
+    BookmarkReply,
+    LibraryExportReply,
+    LibraryExportTargetsReply,
+    LibraryImportReply,
+  } from '../../lib/bookmarks/messages';
   import { collectBookmarks, countBookmarks, normalizeQuery, type PathBookmark } from '../../lib/bookmarks/query';
   import type { SnapshotNode } from '../../lib/bookmarks/types';
   import { changesFor, type Preview } from '../../lib/agent/preview';
@@ -49,6 +54,10 @@
   let menu = $state<{ x: number; y: number; node: SnapshotNode } | null>(null);
   let menuSub = $state<'move' | null>(null);
   let importing = $state(false);
+  let exportOpen = $state(false);
+  let exportTargets = $state<{ id: string; path: string }[]>([]);
+  let exportTarget = $state('');
+  let exporting = $state(false);
   let newFolderName = $state('');
   let newFolderInput = $state<HTMLInputElement | null>(null);
 
@@ -129,6 +138,10 @@
       if (event.key === '/' && !inField) {
         event.preventDefault();
         searchInput?.focus();
+        return;
+      }
+      if (event.key === 'Escape' && exportOpen) {
+        exportOpen = false;
         return;
       }
       if (event.key === 'Escape' && menu) {
@@ -290,6 +303,36 @@
       actionError = cause instanceof Error ? cause.message : String(cause);
     } finally {
       importing = false;
+    }
+  }
+
+  /** Library → browser. Only adds; the browser's own bookmarks are never touched. */
+  async function openExport(): Promise<void> {
+    exportOpen = true;
+    exporting = false;
+    try {
+      const reply = await send<LibraryExportTargetsReply>({ type: 'library:exportTargets' });
+      exportTargets = reply.folders;
+      exportTarget = reply.folders[0]?.id ?? '';
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
+      exportOpen = false;
+    }
+  }
+
+  async function runExport(): Promise<void> {
+    if (!exportTarget) return;
+    exporting = true;
+    try {
+      const reply = await send<LibraryExportReply>({ type: 'library:export', targetId: exportTarget });
+      exportOpen = false;
+      notice = reply.added > 0
+        ? i18n.t('manager.exportDone', { added: reply.added, skipped: reply.skipped })
+        : i18n.t('manager.exportNothing');
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      exporting = false;
     }
   }
 
@@ -546,6 +589,7 @@
           <button type="button" class="danger" onclick={removeSelected} disabled={bookmarks.selected.size === 0}>
             {i18n.t('common.delete')}
           </button>
+          <button type="button" onclick={openExport} disabled={all.length === 0}>{i18n.t('manager.exportBrowser')}</button>
           <button type="button" class="primary" onclick={suggest} disabled={suggesting}>
             {suggesting ? i18n.t('manager.suggest.busy') : i18n.t('manager.suggest')}
           </button>
@@ -620,6 +664,39 @@
 
       {#if draggingId}
         <p class="drag-hint" role="status">{i18n.t('manager.drag.hint')}</p>
+      {/if}
+
+      {#if exportOpen}
+        <div class="sheet-backdrop">
+          <div
+            class="sheet"
+            role="dialog"
+            tabindex="-1"
+            aria-modal="true"
+            aria-label={i18n.t('manager.exportBrowser')}
+          >
+            <h2>{i18n.t('manager.exportBrowser')}</h2>
+            <p class="sheet-hint">{i18n.t('manager.exportHint')}</p>
+            {#if exportTargets.length === 0}
+              <p class="chip warn" role="status">{i18n.t('manager.exportNoTargets')}</p>
+            {:else}
+              <label class="sheet-field">
+                <span>{i18n.t('manager.exportTarget')}</span>
+                <select bind:value={exportTarget}>
+                  {#each exportTargets as folder (folder.id)}
+                    <option value={folder.id}>{folder.path}</option>
+                  {/each}
+                </select>
+              </label>
+            {/if}
+            <div class="sheet-actions">
+              <button type="button" onclick={() => (exportOpen = false)}>{i18n.t('common.cancel')}</button>
+              <button type="button" class="primary" onclick={runExport} disabled={exporting || !exportTarget}>
+                {exporting ? i18n.t('manager.exporting') : i18n.t('manager.exportConfirm')}
+              </button>
+            </div>
+          </div>
+        </div>
       {/if}
 
       {#if menu}

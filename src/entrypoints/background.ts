@@ -4,6 +4,7 @@ import { UndoStack } from '../lib/bookmarks/undo';
 import { createBrowserBookmarkApi } from '../lib/bookmarks/browser-api';
 import { createLibraryApi } from '../lib/library/store';
 import { planBrowserImport } from '../lib/library/import-browser';
+import { collectBrowserFolders, planBrowserExport } from '../lib/library/export-browser';
 import { diffSnapshots } from '../lib/bookmarks/diff';
 import { toSnapshot } from '../lib/bookmarks/snapshot';
 import type { BookmarkReply, BookmarkRequest } from '../lib/bookmarks/messages';
@@ -119,6 +120,21 @@ export default defineBackground(() => {
           if (plan.changes.length > 0) {
             const entry = await applyChanges(api, plan.changes, { label: 'import:browser' });
             undoStack.push(entry);
+          }
+          return { ok: true, data: { added: plan.added, skipped: plan.skipped, folders: plan.folders } };
+        }
+        case 'library:exportTargets': {
+          const tree = toSnapshot(await browserApi.getTree());
+          return { ok: true, data: { folders: collectBrowserFolders(tree) } };
+        }
+        case 'library:export': {
+          const librarySnap = toSnapshot(await api.getTree());
+          const browserSnap = toSnapshot(await browserApi.getTree());
+          const plan = planBrowserExport(librarySnap, browserSnap, message.targetId);
+          // Writes the *browser*, so it must not enter the library undo stack:
+          // undoing an export would delete browser bookmarks the user never touched.
+          if (plan.changes.length > 0) {
+            await applyChanges(browserApi, plan.changes, { label: 'export:browser' });
           }
           return { ok: true, data: { added: plan.added, skipped: plan.skipped, folders: plan.folders } };
         }
