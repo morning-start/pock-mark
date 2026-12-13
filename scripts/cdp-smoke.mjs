@@ -226,6 +226,52 @@ async function main() {
     return;
   }
 
+  const bench = arg('bench', 'no');
+
+  if (bench !== 'no') {
+    const count = Number(bench) || 600;
+    await go('manager.html');
+    const seed = await evaluate(`(async () => {
+      const changes = [];
+      for (let i = 0; i < ${count}; i += 1) {
+        changes.push({ kind: 'create', tempId: 'bench-b' + i, parentId: 'lib-bar', title: '压测书签 ' + i + ' — 一个用于测量渲染与写入的标题', url: 'https://bench.test/' + i });
+      }
+      const started = performance.now();
+      const reply = await chrome.runtime.sendMessage({ type: 'bookmarks:apply', changes, label: 'bench' });
+      return JSON.stringify({ ms: Math.round(performance.now() - started), ok: Boolean(reply && reply.ok), error: reply && reply.error });
+    })()`);
+    console.log('bench seed:', seed);
+
+    const paint = await evaluate(`(async () => {
+      const started = performance.now();
+      document.location.reload();
+      return Math.round(performance.now() - started);
+    })()`);
+    const renderMs = await evaluate(`(async () => {
+      const started = performance.now();
+      const deadline = Date.now() + 60000;
+      while (Date.now() < deadline) {
+        if (document.body.innerText.includes('${count} 个书签')) break;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return Math.round(performance.now() - started);
+    })()`);
+    console.log('bench reload:', paint);
+    await sleep(1200);
+    const single = await evaluate(`(async () => {
+      const started = performance.now();
+      const reply = await chrome.runtime.sendMessage({ type: 'bookmarks:apply', label: 'one', changes: [{ kind: 'create', tempId: 'one', parentId: 'lib-bar', title: '单条', url: 'https://one.test/' }] });
+      return JSON.stringify({ ms: Math.round(performance.now() - started), ok: Boolean(reply && reply.ok) });
+    })()`);
+    console.log('bench single apply:', single);
+    const visible = await evaluate("document.querySelectorAll('.row, .card').length");
+    console.log('bench rows in DOM:', visible);
+    console.log('bench render ms:', renderMs);
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   const realAgent = arg('realagent', 'no');
 
   if (realAgent !== 'no') {

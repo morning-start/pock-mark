@@ -2,7 +2,7 @@ import { logger } from '../lib/logger';
 import { applyChanges } from '../lib/bookmarks/actions';
 import { UndoStack } from '../lib/bookmarks/undo';
 import { createBrowserBookmarkApi } from '../lib/bookmarks/browser-api';
-import { createLibraryApi } from '../lib/library/store';
+import { createLibraryApi, flushLibrary } from '../lib/library/store';
 import { planBrowserImport } from '../lib/library/import-browser';
 import { collectBrowserFolders, planBrowserExport } from '../lib/library/export-browser';
 import { findDuplicateGroups, planDedupe } from '../lib/library/dedupe';
@@ -101,6 +101,7 @@ export default defineBackground(() => {
             ...(message.label === undefined ? {} : { label: message.label }),
           });
           undoStack.push(entry);
+          await flushLibrary();
           return {
             ok: true,
             data: {
@@ -124,6 +125,7 @@ export default defineBackground(() => {
           if (plan.changes.length > 0) {
             const entry = await applyChanges(api, plan.changes, { label: 'import:browser' });
             undoStack.push(entry);
+            await flushLibrary();
           }
           return { ok: true, data: { added: plan.added, skipped: plan.skipped, folders: plan.folders } };
         }
@@ -171,6 +173,7 @@ export default defineBackground(() => {
           if (plan.changes.length > 0) {
             const entry = await applyChanges(api, plan.changes, { label: 'dedupe' });
             undoStack.push(entry);
+            await flushLibrary();
           }
           return { ok: true, data: { removed: plan.removed, groups: plan.groups } };
         }

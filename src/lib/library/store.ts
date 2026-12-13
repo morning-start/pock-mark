@@ -54,6 +54,37 @@ export async function loadLibrary(): Promise<LibraryState> {
   return cache;
 }
 
+let dirty = false;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushing: Promise<void> | null = null;
+
+/**
+ * Writes are coalesced: one `applyChanges` of 3000 items used to serialize the
+ * whole tree 3000 times (62 s at 3000 bookmarks). Callers that answer a message
+ * must `await flushLibrary()` so durability still happens before the reply.
+ */
+export async function flushLibrary(): Promise<void> {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (flushing) await flushing;
+  if (!dirty || !cache) return;
+  dirty = false;
+  flushing = persist(cache).finally(() => {
+    flushing = null;
+  });
+  await flushing;
+}
+
+function scheduleFlush(): void {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    void flushLibrary();
+  }, 0);
+}
+
 async function persist(state: LibraryState): Promise<void> {
   state.updatedAt = Date.now();
   cache = state;
@@ -65,7 +96,10 @@ function mutate<T>(work: (state: LibraryState) => T): Promise<T> {
   const run = queue.then(async () => {
     const state = await loadLibrary();
     const result = work(state);
-    await persist(state);
+    state.updatedAt = Date.now();
+    cache = state;
+    dirty = true;
+    scheduleFlush();
     return result;
   });
   queue = run.then(
