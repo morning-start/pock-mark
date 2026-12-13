@@ -11,6 +11,7 @@
   import { filterPlanChanges } from '../../lib/library/import-browser';
   import type { Change } from '../../lib/bookmarks/types';
   import { SvelteSet } from 'svelte/reactivity';
+  import { withTimeout } from '../../lib/util/timeout';
   import { i18n } from '../../stores/locale.svelte';
 
   interface FolderOption {
@@ -97,7 +98,7 @@
   }
 
   async function send<T>(request: unknown): Promise<T> {
-    const reply = (await browser.runtime.sendMessage(request)) as BookmarkReply<T> | undefined;
+    const reply = (await withTimeout(browser.runtime.sendMessage(request), 45000)) as BookmarkReply<T> | undefined;
     if (!reply) throw new Error(i18n.t('settings.error.background'));
     if (!reply.ok) throw new Error(reply.error);
     return reply.data;

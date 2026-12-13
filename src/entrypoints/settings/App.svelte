@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
+  import { withTimeout } from '../../lib/util/timeout';
   import { fade } from 'svelte/transition';
   import type { BookmarkReply, SnapshotReply } from '../../lib/bookmarks/messages';
   import type { Snapshot, SnapshotNode } from '../../lib/bookmarks/types';
@@ -84,13 +85,14 @@
   });
 
   async function send<T>(request: unknown): Promise<T> {
-    const reply = (await browser.runtime.sendMessage(request)) as BookmarkReply<T> | undefined;
+    const reply = (await withTimeout(browser.runtime.sendMessage(request), 45000)) as BookmarkReply<T> | undefined;
     if (!reply) throw new Error(i18n.t('settings.error.background'));
     if (!reply.ok) throw new Error(reply.error);
     return reply.data;
   }
 
   function explain(raw: string): string {
+    if (raw.startsWith('BACKGROUND_TIMEOUT')) return i18n.t('settings.error.timeout');
     if (isMessageKey(raw)) return i18n.t(raw);
     const code = raw.split(':')[0]?.trim() as SyncErrorCode;
     const known = SYNC_ERROR_CODES[code as keyof typeof SYNC_ERROR_CODES];

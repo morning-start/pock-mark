@@ -226,6 +226,23 @@ async function main() {
     return;
   }
 
+  if (arg('hung', 'no') !== 'no') {
+    await go('settings.html');
+    await evaluate(`(() => {
+      chrome.runtime.sendMessage = () => new Promise(() => {});
+      return true;
+    })()`);
+    await clickButton('保存');
+    await sleep(47000);
+    const txt = String(await text());
+    record('a stalled background is reported instead of freezing the page', /后台没有响应|recycled/.test(txt), txt.slice(-150));
+    const usable = await evaluate("!document.querySelector('#sync button.primary')?.disabled");
+    record('buttons become usable again', usable === true, String(usable));
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   const bench = arg('bench', 'no');
 
   if (bench !== 'no') {

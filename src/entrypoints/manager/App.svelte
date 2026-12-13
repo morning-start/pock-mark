@@ -16,6 +16,7 @@
   } from '../../lib/bookmarks/messages';
   import { collectBookmarks, countBookmarks, normalizeQuery, type PathBookmark } from '../../lib/bookmarks/query';
   import { exportFileName } from '../../lib/library/export-file';
+  import { withTimeout } from '../../lib/util/timeout';
   import type { SnapshotNode } from '../../lib/bookmarks/types';
   import { changesFor, type Preview } from '../../lib/agent/preview';
   import { bookmarks } from '../../stores/bookmarks.svelte';
@@ -223,7 +224,9 @@
   }
 
   async function send<T>(request: unknown): Promise<T> {
-    const reply = (await browser.runtime.sendMessage(request)) as BookmarkReply<T> | undefined;
+    // The agent round can legitimately take a while; everything else is local.
+    const budget = (request as { type?: string }).type === 'agent:suggest' ? 120000 : 45000;
+    const reply = (await withTimeout(browser.runtime.sendMessage(request), budget)) as BookmarkReply<T> | undefined;
     if (!reply) throw new Error(i18n.t('settings.error.background'));
     if (!reply.ok) throw new Error(reply.error);
     return reply.data;
