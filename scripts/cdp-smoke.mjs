@@ -599,6 +599,8 @@ async function main() {
   record('library starts empty (browser data is not the product data)', emptyState.includes('Pockmark 里还没有书签'), emptyState.slice(0, 80));
   const importClicked = await clickButton('从当前浏览器导入');
   record('import action is reachable from the empty state', importClicked);
+  await evaluate("document.querySelector('.menu-wrap > button[aria-haspopup]')?.click()");
+  await waitFor('document.querySelector(".dropdown") !== null', 3000);
   const importLink = await evaluate("Boolean(document.querySelector('a[href=\"/import.html\"]'))");
   record('import page has a permanent entry in the toolbar', Boolean(importLink));
   await waitFor('document.body.innerText.includes("已从浏览器导入")', 8000);
@@ -617,6 +619,8 @@ async function main() {
   })`);
   await go('manager.html');
   await waitFor('document.body.innerText.includes("5 个书签")', 6000);
+  await evaluate("document.querySelector('.menu-wrap > button[aria-haspopup]')?.click()");
+  await waitFor('document.querySelector(".dropdown") !== null', 3000);
   await clickButton('清理重复');
   const dupDialog = await waitFor('document.body.innerText.includes("发现 1 组重复，多余 2 条")', 6000);
   record('duplicate scan finds the repeated url', dupDialog, String(await text()).slice(-120));
@@ -635,6 +639,8 @@ async function main() {
     return option.textContent;
   })()`;
 
+  await evaluate("document.querySelector('.menu-wrap > button[aria-haspopup]')?.click()");
+  await waitFor('document.querySelector(".dropdown") !== null', 3000);
   await clickButton('导出到浏览器');
   const dialog = await waitFor('document.querySelector(".sheet select") !== null', 5000);
   record('export dialog lists browser folders', Boolean(dialog), String(await evaluate(pickTarget)));
@@ -649,6 +655,8 @@ async function main() {
     await chrome.bookmarks.remove(hits[0].id);
     return hits.length;
   })()`);
+  await evaluate("document.querySelector('.menu-wrap > button[aria-haspopup]')?.click()");
+  await waitFor('document.querySelector(".dropdown") !== null', 3000);
   await clickButton('导出到浏览器');
   await waitFor('document.querySelector(".sheet select") !== null', 5000);
   await evaluate(pickTarget);
@@ -818,6 +826,8 @@ async function main() {
     return JSON.stringify({ count: reply.data.count, netscape: reply.data.html.startsWith('<!DOCTYPE NETSCAPE-Bookmark-file-1>'), hasSvelte: reply.data.html.includes('svelte.dev') });
   })()`);
   record('library exports a Netscape file', String(exported).includes('"netscape":true'), String(exported));
+  await evaluate("document.querySelector('.menu-wrap > button[aria-haspopup]')?.click()");
+  await waitFor('document.querySelector(".dropdown") !== null', 3000);
   await clickButton('导出到文件');
   const fileNotice = await waitFor('document.body.innerText.includes("已导出") && document.body.innerText.includes("到文件")', 6000);
   record('export-to-file button reports the count', fileNotice, String(await text()).slice(-80));

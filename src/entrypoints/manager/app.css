@@ -462,3 +462,42 @@
 .dup-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dup-url { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
 .dup-more { color: var(--color-muted); }
+.menu-wrap { position: relative; }
+
+.caret { margin-left: 4px; font-size: 10px; opacity: 0.7; }
+
+.dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 25;
+  min-width: 190px;
+  padding: 5px;
+  display: grid;
+  gap: 2px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.dropdown > button,
+.dropdown > a {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dropdown > button:hover:not(:disabled),
+.dropdown > a:hover { background: var(--color-surface-2); }
+
+.dropdown > hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--color-line); }

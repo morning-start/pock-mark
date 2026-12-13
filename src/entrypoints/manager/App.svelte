@@ -66,6 +66,7 @@
   let dupGroups = $state<{ url: string; count: number; titles: string[]; locations: string[] }[]>([]);
   let dupTotal = $state(0);
   let deduping = $state(false);
+  let dataOpen = $state(false);
   let newFolderName = $state('');
   let newFolderInput = $state<HTMLInputElement | null>(null);
 
@@ -148,6 +149,10 @@
         searchInput?.focus();
         return;
       }
+      if (event.key === 'Escape' && dataOpen) {
+        dataOpen = false;
+        return;
+      }
       if (event.key === 'Escape' && draggingId) {
         draggingId = null;
         dropFolderId = null;
@@ -180,6 +185,12 @@
     };
     window.addEventListener('keydown', onKey);
     const closeMenu = () => (menu = null);
+    // A click inside the menu must not close it before the item handles the click.
+    window.addEventListener('mousedown', (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.menu-wrap')) return;
+      dataOpen = false;
+    });
     window.addEventListener('mousedown', closeMenu);
     window.addEventListener('dragover', onDragAutoScroll);
     return () => {
@@ -743,10 +754,47 @@
           <button type="button" class="danger" onclick={removeSelected} disabled={bookmarks.selected.size === 0}>
             {i18n.t('common.delete')}
           </button>
-          <a class="toolbar-link" href="/import.html">{i18n.t('manager.openImport')}</a>
-          <button type="button" onclick={openDuplicates} disabled={all.length === 0}>{i18n.t('manager.dedupe')}</button>
-          <button type="button" onclick={openExport} disabled={all.length === 0}>{i18n.t('manager.exportBrowser')}</button>
-          <button type="button" onclick={exportToFile} disabled={all.length === 0}>{i18n.t('manager.exportFile')}</button>
+          <div class="menu-wrap">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={dataOpen}
+              onclick={() => (dataOpen = !dataOpen)}
+            >
+              {i18n.t('manager.data')}
+              <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            {#if dataOpen}
+              <div class="dropdown" role="menu">
+                <a role="menuitem" href="/import.html">{i18n.t('manager.openImport')}</a>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onclick={() => { dataOpen = false; void openDuplicates(); }}
+                  disabled={all.length === 0}
+                >
+                  {i18n.t('manager.dedupe')}
+                </button>
+                <hr />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onclick={() => { dataOpen = false; void openExport(); }}
+                  disabled={all.length === 0}
+                >
+                  {i18n.t('manager.exportBrowser')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onclick={() => { dataOpen = false; void exportToFile(); }}
+                  disabled={all.length === 0}
+                >
+                  {i18n.t('manager.exportFile')}
+                </button>
+              </div>
+            {/if}
+          </div>
           <button type="button" class="primary" onclick={suggest} disabled={suggesting}>
             {suggesting ? i18n.t('manager.suggest.busy') : i18n.t('manager.suggest')}
           </button>
