@@ -15,7 +15,7 @@
 - [x] 1. `scripts/webdav-check.mjs`：用 `WebDavClient` 在 `test/` 下 ensureDir→PUT→GET→清理 | 检查：exit 0 + 输出文件大小
 - [x] 2. 扩展真机 E2E：设置页填真实地址 → 连接测试 → 立即同步 → 远端出现快照 | 检查：设置页状态文本 + 远端 GET
 - [~] 3. 第二 profile 拉取：同一构建、空库 → 立即同步 → 管理器出现相同书签 | 检查：**失败**，见下方缺陷 D-01；修复排进 Batch 11
-- [ ] 3b. 修复 D-01：无基线 + 远端不同 → 空库应整份采纳远端，非空库应给出真实差异 | deps: 3 | 检查：新单测 + 真机第二设备拉到书签
+- [x] 3b. 修复 D-01：无基线 + 远端不同 → 空库整份采纳远端，非空库给出真实差异 | deps: 3 | 检查：`tests/sync-first-join.test.ts` 3 passed + 真机第二设备拉到 3 条
 - [ ] 4. 账本 + 全量门禁 + 提交 | deps: 1,2,3 | 检查：四命令 exit 0
 
 ## 安全约束（本批硬性）
@@ -76,3 +76,43 @@
 
 - 产品代码本轮**未改**（只新增验证脚本与冒烟模式），`bun run check/test/build` 应保持绿。
 - 凭据未进仓库：脚本文本内只有环境变量名；账本只写主机名。
+## 3b. 修复 D-01（`sync.ts` 无基线分支）
+
+- Decided: 拆成三种情况，取代原来"不同就冲突"——
+  1. 两边相同 → `noop`（不变）；
+  2. **本地库为空** → `adoptRemote`：按远端的根顺序映射到本地根，逐层 `api.create` 重建，返回 `pull` 与新基线；
+  3. **本地非空** → 仍是冲突，但 `remoteChanges` 用 `diffSnapshots(local, remote)` 生成真实条目，不再是 0。
+  为什么 2 用重建而不是复用 `planBrowserImport`：sync 层不认识"库"，只能依赖 `BookmarkApi`；重建是纯 API 组合，浏览器/库都能跑。
+- Evidence:
+  ```
+  tests/sync-first-join.test.ts → 3 passed
+    · 空库 + 远端 2 条 → action=pull, applied=3（含 1 个文件夹）
+    · 两边相同 → noop
+    · 本地非空 → conflict 且 remoteChanges.length > 0
+  ```
+  真机（全新 profile，真实坚果云）:
+  ```
+  已从远端拉取 3 项变更。
+  PASS  second device shows the same library — 3 个书签 … Svelte Docs
+  ```
+- Outcome: done
+
+## 4. 真实服务与 dev 内存服务器的差异
+
+| 维度 | dev 服务器 | 坚果云真实服务 |
+| --- | --- | --- |
+| 认证 | 无 | Basic（账号邮箱 + 应用密码）；密码错就是 401，没有更细的原因 |
+| TLS | http | https，证书受信，无额外配置 |
+| 目录 | 自动建 | 子目录需 `ensureDir` 先 MKCOL；根目录 `/dav/` 可写但本批只在 `test/` 操作 |
+| 延迟 | < 5ms | 单次往返约 440ms（ensureDir+PUT+GET+DELETE 合计） |
+| 快照文件 | 内存 Map | 真实 `snapshot.json`（489 bytes / 3 条书签） |
+
+## 5. 门禁
+
+- `bun run check` 0/0 · `bun run test` 273 passed · `bun run build` 239.78 kB · 冒烟（常规）见下一条提交记录。
+- 本轮改动仅 `src/lib/sync/sync.ts` 的无基线分支（+30 行）与一个新测试文件，未触碰写入路径与 URL 语义。
+
+## 6. 遗留
+
+- 远端 `/dav/test/snapshot.json` 现在留着一份 3 条书签的快照（作为真机证据）。需要清理时：`WEBDAV_NAME=snapshot.json` 走脚本的 remove 分支，或直接在坚果云里删。
+- 顺带记下：D-01 在 dev 服务器上永远复现不出来（因为 dev 服务器总是"两边都空"起步），只有真实账号 + 第二台设备才暴露——这正是 Batch 10 的价值。

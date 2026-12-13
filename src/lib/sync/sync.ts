@@ -89,6 +89,40 @@ function isNode(value: unknown): value is SnapshotNode {
   return true;
 }
 
+function bookmarkCount(nodes: SnapshotNode[]): number {
+  return nodes.reduce((sum, node) => sum + (node.url ? 1 : bookmarkCount(node.children ?? [])), 0);
+}
+
+function isEmptyLibrary(snapshot: Snapshot): boolean {
+  return bookmarkCount(snapshot.roots) === 0;
+}
+
+async function snapshotNow(api: BookmarkApi): Promise<Snapshot> {
+  return toSnapshot(await api.getTree());
+}
+
+/** Recreate the remote tree under this device's roots; only for an empty library. */
+async function adoptRemote(api: BookmarkApi, local: Snapshot, remote: Snapshot): Promise<number> {
+  let applied = 0;
+  const copy = async (nodes: SnapshotNode[], parentId: string): Promise<void> => {
+    for (const node of nodes) {
+      const created = await api.create({
+        parentId,
+        title: node.title,
+        ...(node.url === undefined ? {} : { url: node.url }),
+      });
+      applied += 1;
+      if (node.url === undefined) await copy(node.children ?? [], created.id);
+    }
+  };
+  for (const [index, remoteRoot] of remote.roots.entries()) {
+    const host = local.roots[Math.min(index, Math.max(local.roots.length - 1, 0))];
+    if (!host) continue;
+    await copy(remoteRoot.children ?? [], host.id);
+  }
+  return applied;
+}
+
 export async function syncOnce(
   api: BookmarkApi,
   store: RemoteSnapshotStore,
@@ -109,11 +143,20 @@ export async function syncOnce(
   const localChanges = state.base ? diffSnapshots(state.base, local).changes : [];
 
   if (!state.base) {
-    // First sync against an existing file: identical is safe, different is not.
+    // First sync against an existing file: identical is safe.
     if (sameTree(local, remote)) {
       return outcome('noop', [], [], 0, null, { base: local, lastSyncAt: now() });
     }
-    return outcome('conflict', [], [], 0, conflictEntry(now(), [], []), state);
+    // A brand-new device has nothing to lose: adopting the server is a pull,
+    // not a conflict. Without this branch it met a dead-end conflict box.
+    if (isEmptyLibrary(local)) {
+      const adopted = await adoptRemote(api, local, remote);
+      return outcome('pull', [], [], adopted, null, { base: await snapshotNow(api), lastSyncAt: now() });
+    }
+    // Both sides hold content and there is no shared base: show the remote side
+    // relative to this device so the conflict box lists real rows.
+    const remoteChanges = diffSnapshots(local, remote).changes;
+    return outcome('conflict', [], remoteChanges, 0, conflictEntry(now(), [], remoteChanges), state);
   }
 
   if (remoteChanges.length === 0 && localChanges.length === 0) {
