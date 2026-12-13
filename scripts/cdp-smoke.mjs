@@ -905,6 +905,18 @@ async function main() {
   const mergedOne = await waitFor('document.body.innerText.includes("已从浏览器导入 1 条")', 8000);
   record('merge writes only the ticked item', mergedOne, String(await text()).slice(0, 120));
 
+  // --- duplicates created by imports are surfaced in the wizard itself ---
+  await evaluate(`chrome.runtime.sendMessage({ type: 'bookmarks:apply', label: 'dup2', changes: [
+    { kind: 'create', tempId: 'x1', parentId: 'lib-bar', title: 'Dup 1', url: 'https://dupin.test/' },
+    { kind: 'create', tempId: 'x2', parentId: 'lib-bar', title: 'Dup 2', url: 'https://dupin.test' },
+  ] })`);
+  await go('import.html');
+  const dupBanner = await waitFor('document.body.innerText.includes("条重复 URL")', 6000);
+  record('wizard surfaces duplicates after an import', dupBanner, String(await text()).slice(0, 110));
+  await clickButton('清理重复');
+  const dupCleaned = await waitFor('document.body.innerText.includes("已清理 1 条重复")', 6000);
+  record('wizard can clean them in place', dupCleaned, String(await text()).slice(0, 110));
+
   record('settings save accepts the url', saved.includes('已保存'), saved.slice(-60));
 
   // Without the host permission Chrome has to show a prompt, and headless has

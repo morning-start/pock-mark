@@ -34,6 +34,8 @@
   let browserSkipped = $state(0);
   let browserKeep = $state(new SvelteSet<string>());
   let browserBusy = $state(false);
+  let dupTotal = $state(0);
+  let deduping = $state(false);
 
   const browserRows = $derived.by(() => {
     const plan = browserPlan ?? [];
@@ -67,7 +69,32 @@
     await i18n.init();
     document.title = `${i18n.t('import.title')} · Pockmark`;
     await loadSnapshot();
+    await scanDuplicates();
   });
+
+  /** Importing is exactly what creates duplicates, so the wizard watches for them. */
+  async function scanDuplicates(): Promise<void> {
+    try {
+      const reply = await send<{ total: number }>({ type: 'library:duplicates' });
+      dupTotal = reply.total;
+    } catch {
+      dupTotal = 0;
+    }
+  }
+
+  async function cleanDuplicates(): Promise<void> {
+    deduping = true;
+    try {
+      const reply = await send<{ removed: number }>({ type: 'library:dedupe' });
+      message = i18n.t('import.dupDone', { removed: reply.removed });
+      await scanDuplicates();
+      await loadSnapshot();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      deduping = false;
+    }
+  }
 
   async function send<T>(request: unknown): Promise<T> {
     const reply = (await browser.runtime.sendMessage(request)) as BookmarkReply<T> | undefined;
@@ -110,6 +137,7 @@
       message = i18n.t('import.fromBrowserDone', { added: changes.length, skipped: browserSkipped });
       browserPlan = null;
       await loadSnapshot();
+      await scanDuplicates();
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
     } finally {
@@ -222,6 +250,15 @@
   {/if}
   {#if message}
     <p class="alert ok" role="status" transition:fade={{ duration: 140 }}>{message}</p>
+  {/if}
+
+  {#if dupTotal > 0}
+    <div class="alert warn dup-banner" role="status">
+      <span>{i18n.t('import.dupFound', { count: dupTotal })}</span>
+      <button type="button" onclick={cleanDuplicates} disabled={deduping}>
+        {deduping ? i18n.t('import.fromBrowserBusy') : i18n.t('import.dupAction')}
+      </button>
+    </div>
   {/if}
 
   {#if draft.length === 0}
@@ -354,6 +391,14 @@
   {/if}
 </div>
 <style>
+  .dup-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .dup-banner button { margin-left: auto; }
+
   .merge {
     margin-bottom: var(--space-3);
     border: 1px solid var(--color-line);
