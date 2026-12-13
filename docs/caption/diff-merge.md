@@ -56,4 +56,9 @@
   Evidence: `PASS import shows the same diff vocabulary — 共 2 条书签 · 已选 2 | 差异：+ 新增 2 · 已存在跳过 0`。
 - 文件导入的"标题变化"已单独成行：`差异：+ 新增 {add} · 已存在跳过 {skip} · 同名换标题 {renamed}`
   （`renamed` 直接取 `summary.titleDiffers`）。Evidence: 冒烟同一条断言改为命中"同名换标题"。
-- 仍未做：把文件导入也换成可勾选的扁平 diff 列表；以及树勾选与 `filterPlanChanges` 的父子级联语义对齐。
+- 父子级联语义：**核对后发现文件导入本来就有**（`planImport` 只在"该文件夹下有被勾选的项"时才创建它，递归建父链），
+  之前说"没对齐"是我的误判。缺的是**共有断言**——已补 `tests/import-plan-cascade.test.ts`（4 passed）：
+  全不勾不留空壳 / 部分勾选保留文件夹 / 任意深度父先于子 / 扁平模式仍挂在目标夹下。
+  其中 `assertParentsExist` 与浏览器侧的 `filterPlanChanges` 同一条不变量：**任何 create 的 parentId 必须是目标夹或先被创建过的 tempId**。
+- 死路：测试夹具漏了 `parentId/depth/children` 三个必填字段，`bookmarksOf` 里 `node.children.length` 直接抛错，4 条全红。
+- 仍未做：把文件导入换成可勾选的扁平 diff 列表。
