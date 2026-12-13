@@ -810,6 +810,28 @@ async function main() {
   await clickButton('保存');
   await sleep(800);
   const saved = await text();
+  // --- file export: the library must have an exit that outlives the extension ---
+  await go('manager.html');
+  const exported = await evaluate(`(async () => {
+    const reply = await chrome.runtime.sendMessage({ type: 'library:exportFile' });
+    if (!reply || !reply.ok) return 'error:' + (reply && reply.error);
+    return JSON.stringify({ count: reply.data.count, netscape: reply.data.html.startsWith('<!DOCTYPE NETSCAPE-Bookmark-file-1>'), hasSvelte: reply.data.html.includes('svelte.dev') });
+  })()`);
+  record('library exports a Netscape file', String(exported).includes('"netscape":true'), String(exported));
+  await clickButton('导出到文件');
+  const fileNotice = await waitFor('document.body.innerText.includes("已导出") && document.body.innerText.includes("到文件")', 6000);
+  record('export-to-file button reports the count', fileNotice, String(await text()).slice(-80));
+
+  // --- browser import lives on the import page too, not only in the empty state ---
+  await go('import.html');
+  await clickButton('从当前浏览器导入');
+  // By now everything was already imported, so "nothing new" is the correct form.
+  const browserImport = await waitFor(
+    'document.body.innerText.includes("已从浏览器导入") || document.body.innerText.includes("没有新的书签可导入")',
+    8000,
+  );
+  record('import page can import from the browser', browserImport, String(await text()).slice(0, 140));
+
   record('settings save accepts the url', saved.includes('已保存'), saved.slice(-60));
 
   // Without the host permission Chrome has to show a prompt, and headless has

@@ -45,6 +45,25 @@
     return reply.data;
   }
 
+  /** Browser → library without a file. The browser keeps everything it has. */
+  async function importFromBrowser(): Promise<void> {
+    error = null;
+    message = null;
+    importing = true;
+    try {
+      const reply = await send<{ added: number; skipped: number }>({ type: 'library:importBrowser' });
+      message =
+        reply.added > 0
+          ? i18n.t('import.fromBrowserDone', { added: reply.added, skipped: reply.skipped })
+          : i18n.t('import.fromBrowserNothing');
+      await loadSnapshot();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      importing = false;
+    }
+  }
+
   async function loadSnapshot(): Promise<void> {
     try {
       const data = await send<SnapshotReply>({ type: 'bookmarks:snapshot' });
@@ -153,6 +172,16 @@
   {/if}
 
   {#if draft.length === 0}
+    <section class="source-browser">
+      <div class="source-text">
+        <h2>{i18n.t('import.fromBrowser')}</h2>
+        <p>{i18n.t('import.fromBrowserHint')}</p>
+      </div>
+      <button type="button" class="primary" onclick={importFromBrowser} disabled={importing}>
+        {importing ? i18n.t('import.fromBrowserBusy') : i18n.t('import.fromBrowser')}
+      </button>
+    </section>
+
     <div
       class="drop"
       role="region"
@@ -231,3 +260,19 @@
     </footer>
   {/if}
 </div>
+<style>
+  .source-browser {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    margin-bottom: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  .source-text { flex: 1; min-width: 0; }
+  .source-text h2 { margin: 0 0 2px; font-size: var(--text-md); }
+  .source-text p { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+</style>

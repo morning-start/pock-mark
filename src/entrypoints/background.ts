@@ -6,6 +6,7 @@ import { createLibraryApi } from '../lib/library/store';
 import { planBrowserImport } from '../lib/library/import-browser';
 import { collectBrowserFolders, planBrowserExport } from '../lib/library/export-browser';
 import { findDuplicateGroups, planDedupe } from '../lib/library/dedupe';
+import { countBookmarks, toNetscapeHtml } from '../lib/library/export-file';
 import { diffSnapshots } from '../lib/bookmarks/diff';
 import { toSnapshot } from '../lib/bookmarks/snapshot';
 import type { BookmarkReply, BookmarkRequest } from '../lib/bookmarks/messages';
@@ -138,6 +139,10 @@ export default defineBackground(() => {
             await applyChanges(browserApi, plan.changes, { label: 'export:browser' });
           }
           return { ok: true, data: { added: plan.added, skipped: plan.skipped, folders: plan.folders } };
+        }
+        case 'library:exportFile': {
+          const snap = toSnapshot(await api.getTree());
+          return { ok: true, data: { html: toNetscapeHtml(snap.roots), count: countBookmarks(snap.roots) } };
         }
         case 'library:duplicates': {
           const snap = toSnapshot(await api.getTree());

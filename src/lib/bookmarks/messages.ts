@@ -14,7 +14,8 @@ export type BookmarkRequest =
   | { type: 'library:exportTargets' }
   | { type: 'library:export'; targetId: string }
   | { type: 'library:duplicates' }
-  | { type: 'library:dedupe' };
+  | { type: 'library:dedupe' }
+  | { type: 'library:exportFile' };
 
 export interface BookmarkOk<T> {
   ok: true;
@@ -46,6 +47,11 @@ export interface LibraryDuplicateGroup {
 export interface LibraryDuplicatesReply {
   groups: LibraryDuplicateGroup[];
   total: number;
+}
+
+export interface LibraryExportFileReply {
+  html: string;
+  count: number;
 }
 
 export interface LibraryDedupeReply {

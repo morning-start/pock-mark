@@ -9,11 +9,13 @@
     BookmarkReply,
     LibraryDedupeReply,
     LibraryDuplicatesReply,
+    LibraryExportFileReply,
     LibraryExportReply,
     LibraryExportTargetsReply,
     LibraryImportReply,
   } from '../../lib/bookmarks/messages';
   import { collectBookmarks, countBookmarks, normalizeQuery, type PathBookmark } from '../../lib/bookmarks/query';
+  import { exportFileName } from '../../lib/library/export-file';
   import type { SnapshotNode } from '../../lib/bookmarks/types';
   import { changesFor, type Preview } from '../../lib/agent/preview';
   import { bookmarks } from '../../stores/bookmarks.svelte';
@@ -394,6 +396,27 @@
     }
   }
 
+  /** The library is the only copy, so it needs a file exit that outlives the extension. */
+  async function exportToFile(): Promise<void> {
+    try {
+      const reply = await send<LibraryExportFileReply>({ type: 'library:exportFile' });
+      if (reply.count === 0) {
+        notice = i18n.t('manager.exportFileEmpty');
+        return;
+      }
+      const blob = new Blob([reply.html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = exportFileName();
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notice = i18n.t('manager.exportFileDone', { count: reply.count });
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
   /** Same url twice is one bookmark that got in twice, so the fix is a removal plan. */
   async function openDuplicates(): Promise<void> {
     dupOpen = true;
@@ -723,6 +746,7 @@
           <a class="toolbar-link" href="/import.html">{i18n.t('manager.openImport')}</a>
           <button type="button" onclick={openDuplicates} disabled={all.length === 0}>{i18n.t('manager.dedupe')}</button>
           <button type="button" onclick={openExport} disabled={all.length === 0}>{i18n.t('manager.exportBrowser')}</button>
+          <button type="button" onclick={exportToFile} disabled={all.length === 0}>{i18n.t('manager.exportFile')}</button>
           <button type="button" class="primary" onclick={suggest} disabled={suggesting}>
             {suggesting ? i18n.t('manager.suggest.busy') : i18n.t('manager.suggest')}
           </button>
