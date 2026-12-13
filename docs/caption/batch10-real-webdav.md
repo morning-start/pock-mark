@@ -116,3 +116,19 @@
 
 - 远端 `/dav/test/snapshot.json` 现在留着一份 3 条书签的快照（作为真机证据）。需要清理时：`WEBDAV_NAME=snapshot.json` 走脚本的 remove 分支，或直接在坚果云里删。
 - 顺带记下：D-01 在 dev 服务器上永远复现不出来（因为 dev 服务器总是"两边都空"起步），只有真实账号 + 第二台设备才暴露——这正是 Batch 10 的价值。
+## 7. 幂等复核（真实服务，第二次同步）
+
+- Decided: 拉取成功后再点一次「立即同步」，必须在真实服务上也是 noop——否则"第二台设备"只是把同一份库反复写成新文件。
+- Evidence:
+  ```
+  PASS  real sync completes without an error          — 已从远端拉取 3 项变更。
+  PASS  second sync on the same remote is a noop      — 已是最新，无需同步。
+  PASS  second device shows the same library          — 3 个书签 … Svelte Docs
+  ```
+- Outcome: done
+
+## 收尾
+
+Batch 10 四条 criteria 全部有回执：协议层（`ensureDir/PUT/GET/remove` 440ms）、真机上传（`已上传本地书签` + 远端 3 条）、
+第二设备拉取（修复 D-01 后 `已从远端拉取 3 项变更`）、幂等（再次同步 `已是最新`）。
+唯一未验的仍是真实 LLM 端点（用户明确推迟）与大快照（属 Batch 13）。

@@ -261,6 +261,12 @@ async function main() {
     console.log('shot', await shot('realsync-' + realSync));
 
     if (realSync === 'pull') {
+      // Second run against the same remote must be a no-op, not a second file.
+      await clickButton('立即同步');
+      await sleep(3000);
+      const again = String(await text());
+      record('second sync on the same remote is a noop', /已是最新|无需同步/.test(again), again.slice(-110));
+
       await go('manager.html');
       await sleep(1200);
       const manager = String(await text());
