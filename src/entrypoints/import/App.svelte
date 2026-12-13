@@ -54,6 +54,12 @@
   const stats = $derived(selectionStats(draft));
   const summary = $derived(summarizeConflicts(conflicts));
 
+  /** The same vocabulary as the browser diff: what will be added vs skipped. */
+  const fileDiff = $derived({
+    add: Math.max(stats.total - summary.total, 0),
+    skip: summary.total,
+  });
+
   onMount(async () => {
     await i18n.init();
     document.title = `${i18n.t('import.title')} · Pockmark`;
@@ -296,6 +302,7 @@
       <div class="chips">
         <span class="chip strong">{fileName}</span>
         <span class="chip">{i18n.t('import.summary', { total: stats.total, selected: stats.selected })}</span>
+      <span class="chip diff">{i18n.t('import.fileDiff', { add: fileDiff.add, skip: fileDiff.skip })}</span>
         {#if summary.total > 0}
           <span class="chip warn">
             {i18n.t('import.conflicts', {
