@@ -226,6 +226,59 @@ async function main() {
     return;
   }
 
+  const realAgent = arg('realagent', 'no');
+
+  if (realAgent !== 'no') {
+    const base = arg('ai-url', '');
+    const key = arg('ai-key', '');
+    const model = arg('ai-model', '');
+    if (!base || !key || !model) throw new Error('realagent needs --ai-url/--ai-key/--ai-model');
+
+    await go('manager.html');
+    await clickButton('从当前浏览器导入');
+    await sleep(1500);
+
+    await go('settings.html');
+    await clickButton('AI 整理');
+    await sleep(400);
+    await setField('#ai-url', base);
+    await setField('#ai-key', key);
+    await setField('#ai-model', model);
+    await evaluate("document.querySelector('#agent .actions button.primary')?.click()");
+    await sleep(1200);
+    const saved = String(await text());
+    record('AI settings save against the real endpoint', /已保存|saved/i.test(saved), saved.slice(-90));
+
+    await go('manager.html');
+    await clickButton('整理建议');
+    // A real model takes seconds; wait for the review panel rather than a fixed sleep.
+    const panel = await waitFor('document.querySelector(".review") !== null', 45000);
+    const panelText = String(await text());
+    console.log('review panel:', panelText.slice(0, 320));
+    record('real model returns a suggestion preview', Boolean(panel) && /条建议|建议|已发送/.test(panelText), panelText.slice(0, 160));
+    if (panel) {
+      const applied = await evaluate("document.querySelector('.review button.primary')?.textContent?.trim() ?? ''");
+      console.log('primary action:', applied);
+      await evaluate("document.querySelector('.review button.primary')?.click()");
+      // The panel closes and the rows show their new folder trail — that is the
+      // observable write, not a toast.
+      const appliedOk = await waitFor('document.querySelector(".review") === null', 10000);
+      await sleep(600);
+      const after = String(await text());
+      record(
+        'applying the real suggestions writes through applyChanges',
+        appliedOk && after.includes(' / ') && after.includes('3 个书签'),
+        after.slice(-120),
+      );
+      console.log('after apply:', after.slice(-160));
+      console.log('shot', await shot('realagent'));
+    }
+
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   const realSync = arg('realsync', 'no');
 
   if (realSync !== 'no') {

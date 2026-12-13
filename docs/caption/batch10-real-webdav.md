@@ -132,3 +132,24 @@
 Batch 10 四条 criteria 全部有回执：协议层（`ensureDir/PUT/GET/remove` 440ms）、真机上传（`已上传本地书签` + 远端 3 条）、
 第二设备拉取（修复 D-01 后 `已从远端拉取 3 项变更`）、幂等（再次同步 `已是最新`）。
 唯一未验的仍是真实 LLM 端点（用户明确推迟）与大快照（属 Batch 13）。
+## 8. 真实 LLM 端点（用户提供的本地 OpenAI 兼容服务）
+
+- Saw: 设计 07 里"真实 LLM 端点"一直是 unconfirmed（只有假端点）。用户本轮给出 `http://127.0.0.1:3425/v1` 与密钥。
+- Decided: 用真机 E2E 而不是脚本——设置页 AI 面板填地址/密钥/模型 → 保存 → 管理器「整理建议」→ 审阅台 → 应用勾选。
+  端点先做只读探测：`GET /v1/models` 返回 24 个模型，选了 `qwenwork-intl/deepseek-flash`。
+- Did: 冒烟新增 `--realagent` 模式（`#ai-url/#ai-key/#ai-model` → `#agent .actions button.primary` → 整理建议 → 应用）。
+- Evidence:
+  ```
+  PASS  AI settings save against the real endpoint      — AI 配置已保存
+  PASS  real model returns a suggestion preview
+        — 模型给了 3 条建议，勾选后再落库 · 本次发送 3 / 3 条
+          Svelte Docs → 前端开发（新建文件夹）90%
+          WXT Guide  → 前端开发（新建文件夹）82%
+  PASS  applying the real suggestions writes through applyChanges
+        — 行尾出现 书签栏 / 前端开发，总数仍是 3 个书签
+  ```
+- 过程教训：第一次断言用"出现 toast 文案"判定应用成功，结果 **FAIL**——实际上写已经生效（行尾变成 `书签栏 / 前端开发`），
+  只是没有那句 toast。改成按可观察状态判定（审阅台关闭 + 行尾出现文件夹路径 + 总数不变）后通过。
+  **这就是"绿门禁≠功能可用"的反面：断言必须指向用户能看见的状态，不是实现里的某句话。**
+- 安全: 密钥只出现在冒烟命令参数与那个临时 profile 的 `storage.local`；仓库里 `git grep` 无命中。
+- Outcome: done
