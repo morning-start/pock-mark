@@ -30,9 +30,25 @@
 - Did: `library:browserDiff` 返回 `planBrowserImport` 的 changes（+ 跳过数）；导入页"从当前浏览器导入"改为**先预览**
   （每行 + 标题 + 所属文件夹，默认全选），确认后 `filterPlanChanges` → `bookmarks:apply`，所以**可撤销**。
 - Evidence: 冒烟 30 passed；导入页在"已存在全部"时仍给 `浏览器里没有新的书签可导入`（空差异的正确形态）。
-- 未覆盖: **有差异时的面板形态**没有真机断言（冒烟跑的是"全部已存在"分支），这是下一轮该补的一条。
+- 未覆盖 → **已补**：见第 4 节。
 - Outcome: done
 
 ## 3. 门禁
 
 - `check` 0/0（上一次 1 warning：`browserKeep` 未用 `$state` 声明，已修）· `test` 281 passed · `build` 250.91 kB · 冒烟 30 passed。
+## 4. 有差异时的真机回执
+
+- Did: 冒烟先 `chrome.bookmarks.create` 造一条浏览器独有书签（`Merge Probe`），再进导入页。
+- Evidence:
+  ```
+  PASS  browser diff panel lists the new item   — … 与浏览器比较：勾选要合并的项 · 选中 1 / 1
+  PASS  unchecking disables the merge           — true
+  PASS  merge writes only the ticked item       — 已从浏览器导入 1 条，跳过 3 条已存在
+  SUMMARY: 33 passed / 0 failed / 3 skipped
+  ```
+- 这条同时证明了"取消勾选 → 按钮禁用 → 不会偷偷写"这条否定断言。
+- Outcome: done
+
+## 5. 仍然不统一的地方
+
+- **文件 → 库**还是"勾选树"，不是这套 diff 面板；下一轮把它统一（新增 / 已存在跳过 / 标题变化）。

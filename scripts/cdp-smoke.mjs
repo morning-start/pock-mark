@@ -842,6 +842,22 @@ async function main() {
   );
   record('import page can import from the browser', browserImport, String(await text()).slice(0, 140));
 
+  // --- diff merge with a real difference: unchecking must skip the write ---
+  await evaluate("chrome.bookmarks.create({ parentId: '1', title: 'Merge Probe', url: 'https://merge.test/' })");
+  await go('import.html');
+  await clickButton('从当前浏览器导入');
+  const mergePanel = await waitFor('document.body.innerText.includes("与浏览器比较")', 8000);
+  record('browser diff panel lists the new item', mergePanel, String(await text()).slice(0, 150));
+  await evaluate("document.querySelector('.merge-rows input[type=checkbox]')?.click()");
+  await sleep(300);
+  const disabled = await evaluate("document.querySelector('.merge-actions button.primary')?.disabled === true");
+  record('unchecking disables the merge', disabled === true, String(disabled));
+  await evaluate("document.querySelector('.merge-rows input[type=checkbox]')?.click()");
+  await sleep(250);
+  await clickButton('合并选中的 1 项');
+  const mergedOne = await waitFor('document.body.innerText.includes("已从浏览器导入 1 条")', 8000);
+  record('merge writes only the ticked item', mergedOne, String(await text()).slice(0, 120));
+
   record('settings save accepts the url', saved.includes('已保存'), saved.slice(-60));
 
   // Without the host permission Chrome has to show a prompt, and headless has
