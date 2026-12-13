@@ -58,6 +58,9 @@
   const fileDiff = $derived({
     add: Math.max(stats.total - summary.total, 0),
     skip: summary.total,
+    // Same url, different title: it is still "already there", but the person
+    // deserves to know the title would change if they import it.
+    renamed: summary.titleDiffers,
   });
 
   onMount(async () => {
@@ -302,7 +305,13 @@
       <div class="chips">
         <span class="chip strong">{fileName}</span>
         <span class="chip">{i18n.t('import.summary', { total: stats.total, selected: stats.selected })}</span>
-      <span class="chip diff">{i18n.t('import.fileDiff', { add: fileDiff.add, skip: fileDiff.skip })}</span>
+      <span class="chip diff">
+        {i18n.t('import.fileDiff', {
+          add: fileDiff.add,
+          skip: fileDiff.skip,
+          renamed: fileDiff.renamed,
+        })}
+      </span>
         {#if summary.total > 0}
           <span class="chip warn">
             {i18n.t('import.conflicts', {

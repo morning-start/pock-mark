@@ -793,7 +793,7 @@ async function main() {
   await setField('.paste-input', HTML);
   await sleep(800);
   const previewText = await text();
-  record('import shows the same diff vocabulary', String(await text()).includes('差异：+ 新增'), String(await text()).slice(0, 120));
+  record('import shows the same diff vocabulary', String(await text()).includes('同名换标题'), String(await text()).slice(0, 120));
   record('import previews parsed rows', previewText.includes('共 2 条书签') && previewText.includes('Deno'), previewText.slice(0, 90));
   const importShot = await shot('import');
 

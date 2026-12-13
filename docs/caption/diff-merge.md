@@ -54,4 +54,6 @@
 - 文件 → 库仍是**勾选树**（结构本身有价值，不换成扁平列表），但已改用同一套差异词汇：
   `差异：+ 新增 N · 已存在跳过 M`（`import.fileDiff`），与浏览器面板的"选中 X / Y · 跳过 Z"一致。
   Evidence: `PASS import shows the same diff vocabulary — 共 2 条书签 · 已选 2 | 差异：+ 新增 2 · 已存在跳过 0`。
-- 仍未做：文件导入的"标题变化"单独成行（现在只并入冲突计数），以及把文件导入也换成可勾选的扁平 diff 列表。
+- 文件导入的"标题变化"已单独成行：`差异：+ 新增 {add} · 已存在跳过 {skip} · 同名换标题 {renamed}`
+  （`renamed` 直接取 `summary.titleDiffers`）。Evidence: 冒烟同一条断言改为命中"同名换标题"。
+- 仍未做：把文件导入也换成可勾选的扁平 diff 列表；以及树勾选与 `filterPlanChanges` 的父子级联语义对齐。
