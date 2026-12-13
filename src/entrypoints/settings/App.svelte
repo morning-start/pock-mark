@@ -291,7 +291,16 @@
             <button type="button" onclick={() => { kept.clear(); for (const row of remote) kept.add(row.key); }}>
               {i18n.t('diff.pickAll')}
             </button>
-            <button type="button" onclick={() => { kept.clear(); for (const row of remote) if (!kept.has(row.key)) kept.add(row.key); }}>
+            <button
+              type="button"
+              onclick={() => {
+                // Snapshot first: clearing then testing would always select all.
+                const next = new SvelteSet<string>();
+                for (const row of remote) if (!kept.has(row.key)) next.add(row.key);
+                kept.clear();
+                for (const key of next) kept.add(key);
+              }}
+            >
               {i18n.t('diff.pickInverse')}
             </button>
             <button type="button" onclick={() => resolveSelected(new Set())}>

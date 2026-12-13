@@ -573,6 +573,21 @@ async function main() {
     console.log('details:', detailText.slice(-260));
     console.log('shot', await shot('conflict'));
 
+    // 全选 → 反选 must clear the selection; the old code re-selected everything.
+    await clickButton('全选');
+    await sleep(350);
+    const allPicked = String(await text()).match(/保留勾选的 (\d+) 条/);
+    await clickButton('反选');
+    await sleep(350);
+    const afterInverse = String(await text()).match(/保留勾选的 (\d+) 条/);
+    record(
+      'invert clears the whole selection',
+      Boolean(allPicked && afterInverse) && Number(allPicked[1]) > 0 && Number(afterInverse[1]) === 0,
+      `${allPicked ? allPicked[1] : '?'} → ${afterInverse ? afterInverse[1] : '?'}`,
+    );
+    await clickButton('全选');
+    await sleep(350);
+
     const boxes = await evaluate(`(() => {
       const inputs = document.querySelectorAll('.change-list input[type=checkbox]');
       if (!inputs.length) return 0;
@@ -580,9 +595,10 @@ async function main() {
       return inputs.length;
     })()`);
     await sleep(400);
-    const applyClicked = await clickButton('保留勾选的 1 条');
+    const keepLabel = String(await text()).match(/保留勾选的 (\d+) 条/);
+    const applyClicked = keepLabel ? await clickButton(`保留勾选的 ${keepLabel[1]} 条`) : false;
     const merged = applyClicked && (await waitFor('document.body.innerText.includes("已按勾选合并")', 8000));
-    record('keep-selected merges one remote change', Boolean(merged), `rows=${boxes}`);
+    record('keep-selected merges the picked remote changes', Boolean(merged), `rows=${boxes}`);
 
     browser.ws.close();
     page.ws.close();
