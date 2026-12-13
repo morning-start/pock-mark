@@ -11,6 +11,8 @@ import { diffSnapshots } from '../lib/bookmarks/diff';
 import { toSnapshot } from '../lib/bookmarks/snapshot';
 import type { BookmarkReply, BookmarkRequest } from '../lib/bookmarks/messages';
 import {
+  markRunning,
+  prepareSync,
   createRemoteStore,
   resolveConflict,
   resolveSelected,
@@ -433,11 +435,16 @@ export default defineBackground(() => {
   async function runSync(): Promise<{ outcome: Awaited<ReturnType<typeof syncOnce>>; state: SyncState }> {
     const client = await configuredClient();
     await client.ensureDir();
-    const state = await loadState();
+    const stored = await loadState();
+    const { state, interrupted } = prepareSync(stored);
+    // Persisted *before* the network work: if the worker dies mid-flight the
+    // next run knows the base is stale and must not be trusted.
+    await browser.storage.local.set({ [STATE_KEY]: markRunning(state, Date.now()) });
     const outcome = await syncOnce(api, createRemoteStore(client), state);
-    await browser.storage.local.set({ [STATE_KEY]: outcome.nextState });
+    const next = interrupted ? { ...outcome.nextState, pending: undefined } : outcome.nextState;
+    await browser.storage.local.set({ [STATE_KEY]: next });
     if (outcome.action === 'pull') undoStack.clear();
-    return { outcome, state: outcome.nextState };
+    return { outcome: interrupted ? { ...outcome, recovered: true } : outcome, state: next };
   }
 
   /** The alarm is recreated from scratch: a stale one would keep firing after sync is switched off. */

@@ -144,6 +144,7 @@
               : data.outcome.action === 'pull'
                 ? i18n.t('settings.status.pulled', { count: data.outcome.applied })
                 : i18n.t('settings.status.conflict');
+      if (data.outcome.recovered) status = i18n.t('settings.status.recovered', { action: status });
       }
     } catch (cause) {
       error = explain(cause instanceof Error ? cause.message : String(cause));

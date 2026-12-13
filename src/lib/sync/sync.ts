@@ -17,6 +17,8 @@ import type { WebDavClient } from './webdav';
  */
 
 export interface SyncState {
+  /** Set before a sync touches the server; cleared only after it finishes. */
+  pending?: { at: number };
   /** Snapshot as of the last successful sync; null before the first one. */
   base: Snapshot | null;
   lastSyncAt: number | null;
@@ -31,6 +33,8 @@ export interface ConflictBoxEntry {
 export type SyncAction = 'noop' | 'push' | 'pull' | 'conflict';
 
 export interface SyncOutcome {
+  /** True when the previous run died mid-flight (see `prepareSync`). */
+  recovered?: boolean;
   action: SyncAction;
   localChanges: Change[];
   remoteChanges: Change[];
@@ -121,6 +125,22 @@ async function adoptRemote(api: BookmarkApi, local: Snapshot, remote: Snapshot):
     await copy(remoteRoot.children ?? [], host.id);
   }
   return applied;
+}
+
+/**
+ * An interrupted run is the one case where the cached base cannot be trusted:
+ * the write may or may not have reached the server. Dropping the base sends the
+ * run through the "first contact" branch, which is safe by construction
+ * (identical → noop, empty local → adopt, otherwise a conflict with real rows).
+ */
+export function prepareSync(state: SyncState): { state: SyncState; interrupted: boolean } {
+  const interrupted = state.pending !== undefined;
+  return { state: interrupted ? { ...state, base: null, pending: undefined } : state, interrupted };
+}
+
+/** The state persisted before the network work starts. */
+export function markRunning(state: SyncState, at: number): SyncState {
+  return { ...state, pending: { at } };
 }
 
 export async function syncOnce(
