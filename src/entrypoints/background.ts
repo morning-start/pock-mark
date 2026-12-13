@@ -140,6 +140,15 @@ export default defineBackground(() => {
           }
           return { ok: true, data: { added: plan.added, skipped: plan.skipped, folders: plan.folders } };
         }
+        case 'library:browserDiff': {
+          const librarySnap = toSnapshot(await api.getTree());
+          const browserSnap = toSnapshot(await browserApi.getTree());
+          const plan = planBrowserImport(librarySnap, browserSnap);
+          return {
+            ok: true,
+            data: { changes: plan.changes, added: plan.added, folders: plan.folders, skipped: plan.skipped },
+          };
+        }
         case 'library:exportFile': {
           const snap = toSnapshot(await api.getTree());
           return { ok: true, data: { html: toNetscapeHtml(snap.roots), count: countBookmarks(snap.roots) } };

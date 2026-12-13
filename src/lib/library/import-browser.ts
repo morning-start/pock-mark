@@ -114,3 +114,29 @@ export function planBrowserImport(library: Snapshot, browser: Snapshot): Browser
 
   return { changes, added, skipped, folders };
 }
+/**
+ * Selective merge: keep only the chosen creates, and drop any whose parent
+ * folder was itself dropped — a child cannot be applied without its parent.
+ */
+export function filterPlanChanges(changes: Change[], keep: ReadonlySet<string>): Change[] {
+  const kept = new Set<string>();
+  const out: Change[] = [];
+  // Parents are emitted before children, so one pass in order is enough.
+  for (const change of changes) {
+    if (change.kind !== 'create') {
+      out.push(change);
+      continue;
+    }
+    const parentIsTemp = change.parentId.startsWith('imp-');
+    if (parentIsTemp && !kept.has(change.parentId)) continue;
+    if (change.url === undefined) {
+      if (!keep.has(change.tempId)) continue;
+      kept.add(change.tempId);
+      out.push(change);
+      continue;
+    }
+    if (!keep.has(change.tempId)) continue;
+    out.push(change);
+  }
+  return out;
+}

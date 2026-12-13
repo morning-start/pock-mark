@@ -8,6 +8,9 @@
   import { buildDraft, flattenDraft, selectionStats, toggleSelected, type DraftNode } from '../../lib/import/draft';
   import { deselectConflicts, detectConflicts, summarizeConflicts, type Conflict } from '../../lib/import/conflicts';
   import { planImport } from '../../lib/import/plan';
+  import { filterPlanChanges } from '../../lib/library/import-browser';
+  import type { Change } from '../../lib/bookmarks/types';
+  import { SvelteSet } from 'svelte/reactivity';
   import { i18n } from '../../stores/locale.svelte';
 
   interface FolderOption {
@@ -27,6 +30,25 @@
   let importing = $state(false);
   let dragging = $state(false);
   let fileInput = $state<HTMLInputElement | null>(null);
+  let browserPlan = $state<Change[] | null>(null);
+  let browserSkipped = $state(0);
+  let browserKeep = $state(new SvelteSet<string>());
+  let browserBusy = $state(false);
+
+  const browserRows = $derived.by(() => {
+    const plan = browserPlan ?? [];
+    const titles = new Map<string, string>();
+    for (const change of plan) {
+      if (change.kind === 'create') titles.set(change.tempId, change.title);
+    }
+    return plan.map((change) => {
+      if (change.kind !== 'create') return { key: change.id, title: change.id, folder: '', tempId: change.id };
+      const folder = change.parentId.startsWith('imp-') ? (titles.get(change.parentId) ?? '') : '';
+      return { key: change.tempId, title: change.title, folder, tempId: change.tempId };
+    });
+  });
+
+  const browserKept = $derived(browserRows.filter((row) => browserKeep.has(row.tempId)).length);
 
   const rows = $derived(flattenDraft(draft));
   const stats = $derived(selectionStats(draft));
@@ -45,22 +67,44 @@
     return reply.data;
   }
 
-  /** Browser → library without a file. The browser keeps everything it has. */
-  async function importFromBrowser(): Promise<void> {
+  /**
+   * Browser → library, as a mergeable diff: nothing is written until the person
+   * picks rows. The browser keeps everything it has either way.
+   */
+  async function previewBrowserMerge(): Promise<void> {
     error = null;
     message = null;
     importing = true;
     try {
-      const reply = await send<{ added: number; skipped: number }>({ type: 'library:importBrowser' });
-      message =
-        reply.added > 0
-          ? i18n.t('import.fromBrowserDone', { added: reply.added, skipped: reply.skipped })
-          : i18n.t('import.fromBrowserNothing');
-      await loadSnapshot();
+      const plan = await send<{ changes: Change[]; skipped: number }>({ type: 'library:browserDiff' });
+      browserPlan = plan.changes;
+      browserSkipped = plan.skipped;
+      browserKeep = new SvelteSet(plan.changes.flatMap((c) => (c.kind === 'create' ? [c.tempId] : [])));
+      if (plan.changes.length === 0) message = i18n.t('import.fromBrowserNothing');
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
     } finally {
       importing = false;
+    }
+  }
+
+  async function applyBrowserMerge(): Promise<void> {
+    if (!browserPlan) return;
+    browserBusy = true;
+    try {
+      const changes = filterPlanChanges(browserPlan, browserKeep);
+      if (changes.length === 0) {
+        browserPlan = null;
+        return;
+      }
+      await send({ type: 'bookmarks:apply', changes, label: 'import:browser' });
+      message = i18n.t('import.fromBrowserDone', { added: changes.length, skipped: browserSkipped });
+      browserPlan = null;
+      await loadSnapshot();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      browserBusy = false;
     }
   }
 
@@ -177,10 +221,43 @@
         <h2>{i18n.t('import.fromBrowser')}</h2>
         <p>{i18n.t('import.fromBrowserHint')}</p>
       </div>
-      <button type="button" class="primary" onclick={importFromBrowser} disabled={importing}>
+      <button type="button" class="primary" onclick={previewBrowserMerge} disabled={importing}>
         {importing ? i18n.t('import.fromBrowserBusy') : i18n.t('import.fromBrowser')}
       </button>
     </section>
+
+    {#if browserPlan && browserPlan.length > 0}
+      <section class="merge">
+        <header class="merge-head">
+          <div>
+            <h2>{i18n.t('import.merge.title')}</h2>
+            <p>{i18n.t('import.merge.summary', { kept: browserKept, total: browserRows.length, skipped: browserSkipped })}</p>
+          </div>
+          <div class="merge-actions">
+            <button type="button" onclick={() => (browserPlan = null)}>{i18n.t('import.merge.cancel')}</button>
+            <button type="button" class="primary" onclick={applyBrowserMerge} disabled={browserBusy || browserKept === 0}>
+              {browserBusy ? i18n.t('import.fromBrowserBusy') : i18n.t('import.merge.apply', { count: browserKept })}
+            </button>
+          </div>
+        </header>
+        <ul class="merge-rows">
+          {#each browserRows as row (row.key)}
+            <li>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={browserKeep.has(row.tempId)}
+                  onchange={() => (browserKeep.has(row.tempId) ? browserKeep.delete(row.tempId) : browserKeep.add(row.tempId))}
+                />
+                <span class="mark">+</span>
+                <span class="row-title">{row.title}</span>
+                {#if row.folder}<span class="row-folder">{row.folder}</span>{/if}
+              </label>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
     <div
       class="drop"
@@ -261,6 +338,49 @@
   {/if}
 </div>
 <style>
+  .merge {
+    margin-bottom: var(--space-3);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+
+  .merge-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .merge-head h2 { margin: 0 0 2px; font-size: var(--text-md); }
+  .merge-head p { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+  .merge-actions { margin-left: auto; display: flex; gap: var(--space-2); }
+
+  .merge-rows {
+    list-style: none;
+    margin: 0;
+    padding: 6px 0;
+    max-height: 260px;
+    overflow: auto;
+  }
+
+  .merge-rows label {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 5px var(--space-4);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .merge-rows label:hover { background: var(--color-surface-2); }
+  .merge-rows input { accent-color: var(--accent); }
+  .mark { color: var(--accent); font-weight: 600; }
+  .row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-folder { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }
+
   .source-browser {
     display: flex;
     align-items: center;
