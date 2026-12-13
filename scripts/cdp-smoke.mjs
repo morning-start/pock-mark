@@ -226,6 +226,52 @@ async function main() {
     return;
   }
 
+  const realSync = arg('realsync', 'no');
+
+  if (realSync !== 'no') {
+    const davUrl = arg('dav-url', '');
+    const davUser = arg('dav-user', '');
+    const davPass = arg('dav-pass', '');
+    if (!davUrl || !davUser || !davPass) throw new Error('realsync needs --dav-url/--dav-user/--dav-pass');
+
+    await go('manager.html');
+    if (realSync === 'push') {
+      await clickButton('从当前浏览器导入');
+      await sleep(1500);
+      console.log('library before push:', String(await text()).slice(0, 60));
+    }
+
+    await go('settings.html');
+    await setField('#dav-url', davUrl);
+    await setField('#dav-user', davUser);
+    await setField('#dav-pass', davPass);
+    await clickButton('保存');
+    await sleep(1500);
+
+    await clickButton('连接测试');
+    await sleep(2500);
+    const testText = String(await text());
+    record('real WebDAV connection test', /连接成功|正常|testOk|可用/i.test(testText), testText.slice(-110));
+
+    await clickButton('立即同步');
+    await sleep(4000);
+    const syncText = String(await text());
+    console.log('sync status:', syncText.slice(-220));
+    record('real sync completes without an error', !/失败|错误|error/i.test(syncText.slice(-220)), syncText.slice(-120));
+    console.log('shot', await shot('realsync-' + realSync));
+
+    if (realSync === 'pull') {
+      await go('manager.html');
+      await sleep(1200);
+      const manager = String(await text());
+      record('second device shows the same library', /Svelte Docs/.test(manager) && /个书签/.test(manager), manager.slice(0, 140));
+    }
+
+    browser.ws.close();
+    page.ws.close();
+    return;
+  }
+
   if (arg('dragux', 'no') !== 'no') {
     await go('manager.html');
     await evaluate(`(async () => {
